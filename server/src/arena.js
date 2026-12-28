@@ -52,7 +52,7 @@ export class Arena {
     b.update(DT, b.finished ? coast(this.track, b) : b.away ? park(this.track, b) : inp); if (b.riding && b.hp < 100) b.hp = Math.min(100, b.hp + DT * 2.4 * b.power.stamina); b.pani.update(DT); b.power.update(DT);
   }
   // connection lost: glide to the left kerb and stop there, untouchable and touching nobody
-  leave(b) { b.away = true; b.ghost = true; }
+  leave(b) { b.pani.armed = false; b.away = true; b.ghost = true; }
   back(b) { b.away = false; b.ghost = false; b.inv = Math.max(b.inv, 2.5); }
   remove(b) { b.gone = true; b.away = true; b.ghost = true; const i = this.bikers.indexOf(b); if (i >= 0) this.bikers.splice(i, 1); this.ev('gone', { b }); }
   /* ---- the world, 60 times a second ---- */

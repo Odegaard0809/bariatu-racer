@@ -51,14 +51,18 @@ export class PanipuriInteractionSystem {
   get active() { return this.state === 'eat'; }
   get dist() { return this.c.s - this.p.s; }
   get canStop() { const p = this.p, d = this.dist; return p.riding && d < C.reach[0] && d > -C.reach[1]; }
-  // E or the button
+  // Yes, at any point after the offer appears: the bike slows down and pulls in by itself
   press() {
-    if (this.state !== 'offer') return false; const g = this.g, p = this.p; if (p.v > C.maxSpeed) { if (g.headless) return true; if (this.fastT > g.time) return true; this.fastT = g.time + 1.6; g.ui.toast('Arre bhai, pehle gaadi toh roko!', `Slow down below ${C.maxSpeed * 3} km/h`); g.talk.say('pani_fast', 'Panipuri wale bhaiya'); return true; }
-    if (!this.canStop) { if (!g.headless) g.ui.tick(this.dist > 0 ? `Thela ${Math.round(this.dist)} m aage` : 'Thela peeche chhoot gaya'); return true; } if (g.net) { g.net.act('interact'); return true; } this.begin(); return true;
+    if (this.state !== 'offer' || this.armed) return false; this.armed = true; if (this.p === this.g.player && !this.g.headless) this.g.audio.pick(); return true;
   }
-  skip() { if (this.state !== 'offer') return; this.state = 'skipped'; this.p.pani_ = 'skipped'; if (!this.g.headless) this.g.talk.say('pani_skip', this.p); }
+  // No, also as a change of mind while still slowing down
+  skip() { if (this.state !== 'offer') return; this.state = 'skipped'; this.armed = false; this.p.pani_ = 'skipped'; if (!this.g.headless) this.g.talk.say('pani_skip', this.p); }
+  // throttle, brake and steering on the way in; the rider's own steering still counts, to get round traffic
+  guide(inp) {
+    const p = this.p, d = this.dist, W = this.g.track.w(p.s), want = Math.sqrt(100 + 44 * Math.max(0, d - 26)); return { gas: p.v > want - 1 ? 0 : p.v < 9 ? 1 : inp.gas, brake: p.v > want ? clamp((p.v - want) / 3, .3, 2) : 0, steer: inp.steer || (d < 110 ? clamp((-W * .7 - p.x) * .4 - p.vx * .08, -.8, .8) : 0) };
+  }
   begin() {
-    const g = this.g, p = this.p, t = g.track; this.state = 'eat'; this.yaw = undefined; this.mine = !g.headless && p === g.player; this.t = 0; this.eaten = 0; this.from = { s: p.s, x: p.x, v: Math.max(p.v, 1) }; this.park = { s: this.c.s + 3.3, x: -(t.w(this.c.s + 3.3) + .45) }; const d = Math.hypot(this.park.s - p.s, this.park.x - p.x); this.pull = clamp(1.6 * d / (p.v + 5) + .4, 1.1, 2.6); this.T = [this.pull, C.dismount, C.prepare, C.puris * C.perPuri, C.remount].reduce((a, v) => [...a, v + (a[a.length - 1] || 0)], []); p.state = 'eat'; p.pL = p.pR = p.kL = p.kR = p.wL = p.wR = 0; this.startClock = g.clock; g.ev('eat', { b: p, s: +this.from.s.toFixed(2), x: +this.from.x.toFixed(2), v: +this.from.v.toFixed(2) }); if (this.mine) g.talk.say('pani_call', 'Panipuri wale bhaiya'); this.said = {};
+    const g = this.g, p = this.p, t = g.track; this.state = 'eat'; this.armed = false; this.yaw = undefined; this.mine = !g.headless && p === g.player; this.t = 0; this.eaten = 0; this.from = { s: p.s, x: p.x, v: Math.max(p.v, 1) }; this.park = { s: this.c.s + 3.3, x: -(t.w(this.c.s + 3.3) + .45) }; const d = Math.hypot(this.park.s - p.s, this.park.x - p.x); this.pull = clamp(1.6 * d / (p.v + 5) + .4, 1.1, 2.6); this.T = [this.pull, C.dismount, C.prepare, C.puris * C.perPuri, C.remount].reduce((a, v) => [...a, v + (a[a.length - 1] || 0)], []); p.state = 'eat'; p.pL = p.pR = p.kL = p.kR = p.wL = p.wR = 0; this.startClock = g.clock; g.ev('eat', { b: p, s: +this.from.s.toFixed(2), x: +this.from.x.toFixed(2), v: +this.from.v.toFixed(2) }); if (this.mine) g.talk.say('pani_call', 'Panipuri wale bhaiya'); this.said = {};
   }
   once(k, f) { if (!this.said[k]) { this.said[k] = 1; f(); } }
   // player's rider and bike during the stop; everybody else keeps racing
@@ -71,7 +75,7 @@ export class PanipuriInteractionSystem {
     if (u >= e) { if (g.net) return; this.state = 'done'; p.state = 'ride'; p.s = this.park.s + .4; p.x = -(t.w(p.s) - .7); p.v = 4; p.vx = 0; p.inv = 1.6; p.yw = t.y(p.s); p.lean = 0; p.vy = 0; p.hp = Math.min(100, p.hp + 25); this.cost = g.clock - this.startClock; p.pani_ = 'eaten'; p.power.start(); if (this.mine) { g.prog.d.stats.panipuri++; g.prog.save(); g.talk.later(.5, 'pani_after', p); } }
   }
   update(dt) {
-    if (!this.c || this.c.idle) return; const g = this.g, d = this.dist; if (this.state === 'far' && d < C.promptAt && d > 0 && this.p.riding) { this.state = 'offer'; if (!g.headless) g.talk.say('pani_call', 'Panipuri wale bhaiya', { far: true }); } else if (this.state === 'offer' && d < -C.reach[1] - 3) this.skip();
+    if (!this.c || this.c.idle) return; const g = this.g, d = this.dist; if (this.state === 'far' && d < C.promptAt && d > 0 && this.p.riding) { this.state = 'offer'; if (!g.headless) g.talk.say('pani_call', 'Panipuri wale bhaiya', { far: true }); } else if (this.state === 'offer' && d < -C.reach[1] - 3) this.skip(); if (this.armed && this.canStop && this.p.v <= C.maxSpeed && !g.net) this.begin(); /* online, the server says when */
   }
   // pose of the rider on foot, in cart space: walks from the bike to the counter, eats, walks back
   pose(p, mat, ride) {

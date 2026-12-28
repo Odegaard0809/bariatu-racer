@@ -26,6 +26,7 @@ export class Biker {
     if (this.state === 'ride') this.ride(dt, inp, t); else if (this.state === 'eat') this.pani.drive(dt); else this.down(dt, t); this.visual(dt);
   }
   ride(dt, inp, t) {
+    if (this.pani?.armed) inp = this.pani.guide(inp); // the rider has said yes to panipuri: brake for the thela by itself
     const W = t.w(this.s), wet = this.g.rain ? .72 : 1, off = Math.abs(this.x) > W; const pw = this.power; let top = this.top * (this.boost || 1) * (pw ? pw.top : 1); if (off) top *= .52; const thr = inp.gas, brk = inp.brake;
     if (!this.air) { if (this.v < top) this.v += this.acc * (pw ? pw.acc : 1) * thr * (1 - Math.pow(this.v / top, 1.7)) * dt * (this.pick || 1); else this.v -= (off ? 22 : 7) * dt; if (!thr) this.v -= 3.2 * dt; if (brk) this.v -= 25 * brk * wet * dt; this.v -= t.slope(this.s) * 9 * dt; } this.v = clamp(this.v, 0, 70);
     this.steer = damp(this.steer, inp.steer, 11, dt); const k = t.k(this.s), auth = (3.2 + 8.6 * this.hand) * clamp(this.v / 13, 0, 1) * (1 - .22 * this.v / this.top) * (this.stag > 0 ? .45 : 1); const want = this.steer * auth; this.vx = damp(this.vx, want, (this.air ? 1.2 : 4.6 + 5 * this.hand) * wet, dt); if (!this.air) this.x -= k * this.v * this.v * (this.ai ? .10 : .27) / wet ** .6 * dt * (1.25 - this.hand * .45);
