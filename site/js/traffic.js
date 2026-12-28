@@ -1,0 +1,88 @@
+// Ranchi traffic: lane-keeping vehicles in both directions, horns, and cattle with right of way.
+import * as THREE from 'three';
+import { unitWheel, car, auto, bus, truck, tempo, tractor, cycle, cow, scooter } from './models.js';
+import { rng, clamp, humans } from './config.js';
+import { walkPose } from './riders.js';
+const cars = [0xe4e5e4, 0x9da2a6, 0x6e1a1e, 0x24272b, 0x2b4d78, 0xb8ae98, 0x9c1f22, 0x4a5a48];
+const T = { // variants, speed range, lane: 0 kerb side .. 1 median side, horn voice
+  car: { n: 8, v: [11, 17], lane: [.15, 1], mk: i => car(cars[i], { p: i, suv: i % 3 === 1, sedan: i % 3 === 2 }), horn: 'car' }, taxi: { n: 1, v: [12, 17], lane: [.4, 1], mk: () => car(0xf4f5f7, { p: 2, sedan: true, taxi: true }), horn: 'car' },
+  auto: { n: 3, v: [8, 12], lane: [0, .55], mk: i => auto([0x2c5e40, 0x2c5e40, 0x1b1d20][i], [0xc9a227, 0xc9a227, 0xc9a227][i]), horn: 'auto', weave: .5 }, erick: { n: 3, v: [6, 8.5], lane: [0, .3], mk: i => auto([0x9c2a26, 0x35648c, 0x3a7354][i], 0, true), horn: 'auto', weave: .3 },
+  bus: { n: 2, v: [9, 13], lane: [.05, .5], mk: i => bus([0x3d6a94, 0x9a2c28][i], ['l_cityBus', 'l_bus2'][i], i ? { rack: true, L: 5.2 } : {}), horn: 'bus' }, school: { n: 1, v: [9, 12], lane: [.05, .5], mk: () => bus(0xd09c1e, 'l_schoolBus', { L: 3.7, h: 2.6, w: 2.2 }), horn: 'bus' }, van: { n: 1, v: [10, 13], lane: [.1, .8], mk: () => bus(0xd09c1e, 'l_schoolBus', { L: 2.1, h: 2.05, w: 1.6 }), horn: 'car' },
+  truck: { n: 3, v: [9, 13], lane: [0, .7], mk: i => truck([0xb0502c, 0xc4962a, 0x2f4f7c][i], ['coal', 'hay', 'tarp'][i]), horn: 'truck' }, tempo: { n: 2, v: [9, 13], lane: [0, .7], mk: i => tempo([0xf4f5f7, 0x1d4f91][i]), horn: 'car' }, tractor: { n: 1, v: [5, 7], lane: [0, .15], mk: () => tractor(), horn: 'truck' },
+  scooter: { n: 4, v: [10, 14], lane: [0, .9], mk: i => scooter([0xf4f5f7, 0xc8181e, 0x2b7bd1, 0x3a3d42][i], [0xf2b80f, 0x3a6fb5, 0xe88fb0, 0x2f9a4a][i]), horn: 'auto', weave: .6 }, cycle: { n: 1, v: [3.4, 4.6], lane: [0, .04], mk: () => cycle(), horn: 'bell' }, crick: { n: 1, v: [2.6, 3.6], lane: [0, .08], mk: () => cycle('rick'), horn: 'bell' }, cow: { n: 2, v: [0, 0], lane: [0, .5], mk: i => cow([0xe9e2d4, 0x8a5f3d][i]), horn: 'cow' },
+};
+const SHIRT = [0xf4f4f4, 0x3a6fb5, 0xc8181e, 0xf2b80f, 0x2f9a4a, 0x8b3fa8, 0xef7d1a], SARI = [0xd4267a, 0xf2a21b, 0x1f8a5a, 0xc8181e, 0x5a3fa8];
+export const KINDS = Object.keys(T);
+export const variants = k => T[k].n, model = (k, i) => T[k].mk(i), hornOf = k => T[k].horn;
+export class Traffic {
+  constructor(game, mul = 1) {
+    this.g = game; this.r = rng(Date.now() & 65535); this.list = []; this.cross = []; this.geo = {}; this.j = new Float32Array(45); this.m = new THREE.Matrix4(); const w = { ...game.route.traffic, cow: game.route.hwy ? .5 : .55 }; this.bag = []; for (const k in w) for (let i = 0; i < Math.round(w[k] * 4); i++) this.bag.push(k); this.max = Math.round(game.route.density * mul * game.q.traffic);
+    // signals.js runs the lights; vehicles here only read them
+    this.sig = game.signals?.list || []; this.stops = game.world.stops || []; this.talkT = 6; this.nid = 1; const t = game.track; if (game.headless) { this.fill(t); return; }
+    // wheels, brake lamps, indicators and night-time light pools are instanced over all vehicles
+    const mat = game.world.vmat, I = (geo, mt, n) => { const m = new THREE.InstancedMesh(geo, mt, n); m.frustumCulled = false; m.count = 0; game.scene.add(m); return m; }; this.wm = {}; for (const k of ['car', 'steel', 'truck', 'bike']) { this.wm[k] = I(unitWheel(k), mat, k === 'car' ? 100 : 90); this.wm[k].castShadow = game.q.shadow > 0; }
+    const lq = new THREE.PlaneGeometry(1, 1), B = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false }); this.lm = { brk: I(lq, B(new THREE.Color(3.2, .16, .08)), 90), ind: I(lq, B(new THREE.Color(3.0, 1.05, .1)), 120) }; if (game.night) { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 84, 4, 32, 70, 58); gr.addColorStop(0, '#ffe2b0'); gr.addColorStop(.4, '#6b5638'); gr.addColorStop(1, '#000'); x.fillStyle = gr; x.fillRect(0, 0, 64, 128); this.lm.beam = I(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: .55, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), 40); }
+    if (!game.net) this.fill(t);
+  }
+  fill(t) { let s = t.start + 70; while (this.list.length < this.max && s < this.g.q.far + t.start) { this.spawn(s); s += this.r.r(8, 26); } }
+  // the body of a vehicle: a mesh on screen, a bare transform on the server
+  body(k, i) { const G = this.g; if (G.headless) { const m = new THREE.Object3D(); m.rotation.order = 'YXZ'; return [m, G.dims[k + i]]; } const g = this.geo[k + i] || (this.geo[k + i] = T[k].mk(i)), m = new THREE.Mesh(g, G.world.vmat), u = g.userData; m.castShadow = G.q.shadow > 0; m.rotation.order = 'YXZ'; G.blob(m, u.hw * 2 + .7, u.hl * 2 + .6); G.scene.add(m); return [m, u]; }
+  drop(i) { this.g.scene?.remove(this.list[i].m); this.list.splice(i, 1); }
+  // place the instanced parts for this frame
+  parts(time, dt) {
+    for (const k in this.wm) this.wm[k].count = 0; for (const k in this.lm) this.lm[k].count = 0; const M = this._M || (this._M = new THREE.Matrix4()), A = this._A || (this._A = new THREE.Matrix4()), blink = time * 2.8 % 1 < .5; const put = (m, x, y, z, sx, sy, sz) => { if (m.count >= m.instanceMatrix.count) return; M.makeScale(sx, sy, sz).setPosition(x, y, z).premultiply(A); m.setMatrixAt(m.count++, M); };
+    for (const v of this.list) { if (!v.m.visible) continue; const u = v.m.geometry.userData; v.m.updateMatrix(); A.copy(v.m.matrix); v.roll = (v.roll || 0) - v.cur * dt; const W = this.wm[u.wk]; for (const [x, y, z, r, w] of u.wheels) if (W && W.count < W.instanceMatrix.count) { const e = M.elements, c = Math.cos(v.roll / r), n = Math.sin(v.roll / r); e[0] = w; e[1] = e[2] = e[3] = e[4] = e[7] = e[8] = e[11] = 0; e[5] = c * r; e[6] = n * r; e[9] = -n * r; e[10] = c * r; e[12] = x; e[13] = y; e[14] = z; e[15] = 1; M.premultiply(A); W.setMatrixAt(W.count++, M); }
+      const L = u.lamp; if (!L) continue; if (v.braking || v.cur < .5) { put(this.lm.brk, L.x * .92, L.yb, L.zb + .012, .13, .09, 1); put(this.lm.brk, -L.x * .92, L.yb, L.zb + .012, .13, .09, 1); } const sd = v.sig || (v.stop > 0 ? -1 : 0); if (sd && blink) { put(this.lm.ind, sd * L.x, L.yb - .11, L.zb + .013, .09, .06, 1); if (this.lm.ind.count < 118) { M.makeRotationY(Math.PI).setPosition(sd * L.x, L.yf - .1, L.zf - .013); M.scale(this._v3 || (this._v3 = new THREE.Vector3(.09, .06, 1))).premultiply(A); this.lm.ind.setMatrixAt(this.lm.ind.count++, M); } } if (this.lm.beam) put(this.lm.beam, 0, .07, -u.hl - 5.5, u.hw * 2 + 2.4, 1, 12); }
+    for (const S of [this.wm, this.lm]) for (const k in S) { S[k].visible = S[k].count > 0; S[k].instanceMatrix.needsUpdate = true; }
+  }
+  dispose() { if (this.g.headless) return; for (const S of [this.wm, this.lm]) for (const k in S) { this.g.scene.remove(S[k]); S[k].geometry.dispose(); if (S === this.lm) S[k].material.dispose(); S[k].dispose(); } for (const v of this.list) this.g.scene.remove(v.m); for (const k in this.geo) this.geo[k].dispose(); }
+  spawn(s, want) {
+    const r = this.r, t = this.g.track, W = t.w(s); let k = want || r.pick(this.bag); if (/bus|truck/.test(k) && W < 6) k = 'auto'; const d = T[k], i = r.i(d.n); const one = this.g.route.oneway, dir = k === 'cow' || one ? 1 : r() < .56 ? 1 : -1, side = one ? (r() < .5 ? -1 : 1) : dir > 0 ? -1 : 1; if (s > t.finish - 30 || s < 30) return; const J = this.g.world.puja; if (J && s > J.a - 170 && s < J.b + 70) return; /* police stop vehicles before the puja stretch */ const u = this.g.headless ? this.g.dims[k + i] : (this.geo[k + i] || (this.geo[k + i] = d.mk(i))).userData; let lane = r.r(...d.lane); const ln = this.g.route.hwy ? 3 : 2; lane = d.v[1] < 9 ? lane : Math.round(lane * (ln - 1)) / (ln - 1);
+    const frac = .84 - lane * (this.g.route.hwy ? .64 : .52); for (const o of this.list) if (Math.abs(o.s - s) < o.hl + u.hl + 7 && Math.abs(o.frac * o.side - frac * side) < .4) return;
+    if (this.sig.some(c => Math.abs(c.s - s) < c.off + 3)) return; const [m] = this.body(k, i); const v = { id: this.nid++, i, m, k, s, dir, side, frac, home: frac, x: 0, v: r.r(...d.v), hw: u.hw, hl: u.hl, Wd: u.hw, L: u.hl, h: u.h, horn: d.horn, weave: d.weave || 0, ph: r.r(0, 9), hk: 0, nudge: 0, yaw: k === 'cow' ? r.r(-1.6, 1.6) : 0, W, cur: 0, near: false, light: u.hl < 1.3, stop: 0, stopIn: /auto|erick/.test(k) ? r.r(4, 22) : 1e9, lc: r.r(1, 5) }; v.cur = v.v; v.x = v.side * W * frac; this.list.push(v); this.place(v); return v;
+  }
+  // a vehicle waiting its turn on a side road; signals.js drives it along its path
+  spawnPath(path, k, site) { const d = T[k], i = this.r.i(d.n), [m, u] = this.body(k, i); const v = { id: this.nid++, i, m, k, path, site, u: u.hl + .5, s: path.s[0], x: path.k[0], dir: 0, side: 1, frac: .5, home: .5, v: this.r.r(...d.v), cur: 3, hw: u.hw, hl: u.hl, Wd: u.hw, L: u.hl, h: u.h, horn: d.horn, weave: d.weave || 0, ph: this.r.r(0, 9), hk: 0, nudge: 0, yaw: 0, light: u.hl < 1.3, stop: 0, stopIn: 1e9, lc: 3 }; this.list.push(v); this.g.signals.move(v, 0); return v; }
+  place(v) { const t = this.g.track, q = t.pos(v.s, v.x, this.q || (this.q = {})); v.m.position.set(q.x, q.y + (v.jolt || 0), q.z); v.m.rotation.set(Math.atan(t.slope(v.s)) * v.dir, q.a + (v.dir < 0 ? Math.PI : 0) + v.yaw, v.tilt || 0); }
+  // is this fraction of the road free alongside and just ahead?
+  clearLane(v, f) { const W = this.g.track.w(v.s), x = v.side * W * f; for (const o of this.list) if (o !== v && Math.abs(o.x - x) < o.hw + v.hw + .35) { const d = (o.s - v.s) * v.dir; if (d > -(o.hl + v.hl + 5) && d < o.hl + v.hl + 10) return false; } for (const b of this.g.bikers || []) if (Math.abs(b.x - x) < v.hw + 1 && (b.s - v.s) * v.dir > -14 && (b.s - v.s) * v.dir < 6) return false; return true; }
+  update(dt, time) {
+    const g = this.g, t = g.track, H = humans(g).filter(h => !h.gone), p = g.player || H[0], r = this.r; const far = g.q.far; this.talkT -= dt; if (!H.length) return;
+    if (g.net) { g.net.cars(dt); this.people(dt); return; }
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const v = this.list[i]; if (!H.some(h => v.s > h.s - 55 && v.s < h.s + far + 50) || v.s > t.finish + 50 || v.s < 12) { this.drop(i); continue; } if (v.path) { if (!g.signals.move(v, dt)) this.drop(i); continue; }
+      let want = v.v, block = null; if (g.mob && v.s > g.mob.a - 10 && v.s < g.mob.b) want = 3.2; for (const o of this.list) if (o !== v && o.dir === v.dir && Math.abs(o.x - v.x) < o.hw + v.hw + .15) { const d = (o.s - v.s) * v.dir - o.hl - v.hl; if (d > -1 && d < 7 + v.cur * .3) { want = Math.min(want, d < 1.2 ? 0 : o.cur * (d < 2.5 ? .6 : .97)); if (o.cur < v.v - 1 && d < 9) block = o; } }
+      if (v.k !== 'cow') { for (const o of this.list) if (o.path && Math.abs(o.x - v.x) < o.hw + v.hw + .6) { const d = (o.s - v.s) * v.dir - o.hl - v.hl; if (d > -.5 && d < 8) want = Math.min(want, d < 2 ? 0 : 3); }
+        // red light: queue up, though two-wheelers creep forward as ever
+        for (const c of this.sig) { const d = (c.s - v.s) * v.dir - v.hl - c.off - .4; if (d > -1 && d < 26 && (c.st === 'red' || c.st === 'yellow' && d > v.cur * 1.1)) want = Math.min(want, d < 1 ? (v.light ? 1.2 : 0) : d * .6); else if (Math.abs(d) < 30) want = Math.min(want, v.v * .7); }
+        for (const w of this.cross) { const d = (w.s - v.s) * v.dir - v.hl; if (d > 0 && d < 9 && Math.abs(w.x - v.x) < v.hw + 1.6) want = Math.min(want, d < 2.5 ? 0 : 3); }
+        // autos pull in wherever a passenger waves; buses use their stops
+        if (v.k === 'bus' && v.stop <= 0) for (const b of this.stops) if (b.side === v.side && v.done !== b) { const d = (b.s - v.s) * v.dir; if (d > 0 && d < 26) { v.frac = .86; want = Math.min(want, 1.5 + d * .35); } if (Math.abs(d) < 1.6) { v.stop = r.r(4, 7); v.done = b; this.call('bus', 'Bus conductor', v); } }
+        if (H.some(h => Math.abs(v.s - h.s) < far * .8) && t.y(v.s) - (g.world.base[Math.round(v.s / 2)] || 0) < 1) v.stopIn -= dt; if (v.stopIn <= 0 && v.stop <= 0) { v.stopIn = r.r(14, 40); v.stop = r.r(2.5, 6); v.frac = .88; this.call('auto', 'Auto wala', v); }
+        if (v.stop > 0) { v.stop -= dt; want = Math.abs(v.x) > t.w(v.s) * v.frac - .7 ? 0 : Math.min(want, 3.5); if (v.stop <= 0) v.frac = v.home; }
+        // blocked drivers look for a gap; bikes and scooters take either side
+        v.lc -= dt; if (block && v.lc <= 0 && v.stop <= 0 && !/cycle|crick|tractor/.test(v.k)) { v.lc = r.r(1.2, 3.5); const opt = v.light ? [v.frac - .26, v.frac + .26] : g.route.hwy ? [.84, .52, .2] : [.84, .32]; if (r() < .5) opt.reverse(); for (const f of opt) if (f > .14 && f < .92 && Math.abs(f - v.frac) > .1 && this.clearLane(v, f)) { v.frac = f; if (r() < .4 && Math.abs(v.s - p.s) < 40 && v.hk <= 0) { v.hk = 2.5; g.audio.horn(v.horn, clamp((v.x - p.x) / 8, -1, 1), .7); } break; } }
+        else if (!block && v.lc < -7 && r() < dt * .12 && v.stop <= 0 && v.v > 9) { v.lc = 3; const f = v.frac > .55 ? (g.route.hwy ? .52 : .32) : .84; if (this.clearLane(v, f)) v.frac = f; }
+      }
+      v.braking = want < v.cur - .6; v.cur += clamp(want - v.cur, -9 * dt, 3 * dt); v.s += v.cur * v.dir * dt;
+      const W = t.w(v.s), md = t.med(v.s) || t.med(v.s + 8 * v.dir); let tx = v.side * W * v.frac + Math.sin(time * .5 + v.ph) * v.weave * Math.min(1, v.cur / 4) - v.nudge * v.side * -1.1; if (md > 1 || Math.abs(tx) < md + v.hw + .3) tx = v.side * Math.max(Math.abs(tx), Math.max(md, 5 * (md > 1)) + v.hw + .5); tx = clamp(tx, -W + v.hw * .8, W - v.hw * .8); const sl = 2.2 * Math.min(1, .15 + v.cur / 5); v.sig = Math.abs(tx - v.x) > .9 && v.k !== 'cow' ? Math.sign(tx - v.x) * v.dir : 0; v.x += clamp(tx - v.x, -sl * dt, sl * dt); v.nudge = Math.max(0, v.nudge - dt * .4); v.jolt = Math.max(0, (v.jolt || 0) - dt * 1.5); v.tilt = (v.tilt || 0) * Math.exp(-4 * dt); this.place(v); if (g.headless) continue;
+      const ds = v.s - p.s; if (v.hk > 0) v.hk -= dt; else if (Math.abs(ds) < 26 && r() < dt * (v.dir < 0 && Math.abs(v.x - p.x) < 2.5 && ds > 0 ? 3 : block && v.cur < 3 ? .5 : .16)) { v.hk = 2.5; g.audio.horn(v.horn, clamp((v.x - p.x) / 8, -1, 1), 1 - Math.abs(ds) / 34); }
+    }
+    // new vehicles join well ahead of one rider, and never where another can see them appear
+    const h = H.length > 1 ? r.pick(H) : H[0]; if (this.list.reduce((n, v) => n + (!v.path && v.s > h.s - 55 && v.s < h.s + far + 50), 0) < this.max) { let s = h.s + far * r.r(.62, 1.02); if (r() < .3) { const c = g.world.chowks.find(c => !c.up && c.s > h.s + far * .55 && c.s < h.s + far * 1.05); if (c) s = c.s + r.r(-55, 30); } if (!H.some(o => o !== h && s > o.s - 50 && s < o.s + far * .55)) this.spawn(s); }
+    if (!g.headless) this.people(dt);
+  }
+  call(ev, who, v) { if (this.g.headless) return; const d = Math.abs(v.s - this.g.player.s); if (this.talkT <= 0 && d < 45 && this.g.state === 'race' && this.g.talk.say(ev, who)) this.talkT = 9; }
+  // people crossing at the zebras; they hop clear of a bike that will not brake
+  people(dt) {
+    const g = this.g, t = g.track, p = g.player, r = this.r; if (!g.route.hwy && this.cross.length < 5 && r() < dt * .5 * g.route.peds) { const c = g.world.chowks.filter(c => !c.up && c.s > p.s + 60 && c.s < p.s + 260); const sg = this.sig.find(c => c.s > p.s + 40 && c.s < p.s + 240), z = sg ? sg.s + (r() < .5 ? -1 : 1) * (sg.off - 3) : c.length ? r.pick(c).s + (r() < .5 ? -8.5 : 8.5) : p.s + r.r(120, 260); if (sg && !(sg.st === 'red' && sg.left > 7)) return this.walkers(dt); if (z < t.finish - 40 && !(g.mob?.full(z) > 0) && z > t.start + 40 && !t.islands.some(q => Math.abs(q.s - z) < q.r + 3) && !g.world.isBridge(z)) { const d = r() < .5 ? 1 : -1, W = t.w(z) + 1.8, f = r() < .42; for (let i = 0, n = 1 + r.i(3); i < n; i++) this.cross.push({ s: z + r.r(-1, 1), x: -d * (W + i * .9), d, v: r.r(1.1, 1.7), ph: r.r(0, 6), jump: 0, look: f ? { shirt: r.pick(SARI), skirt: r.pick(SARI), scarf: 0, pants: 0 } : { shirt: r.pick(SHIRT), pants: 0x2d3a52 }, h: r.r(.88, 1.05) }); } }
+    this.walkers(dt);
+  }
+  walkers(dt) {
+    const g = this.g, t = g.track, p = g.player; for (let i = this.cross.length - 1; i >= 0; i--) { const w = this.cross[i], W = t.w(w.s) + 2; if (w.s < p.s - 40 || w.x * w.d > W) { this.cross.splice(i, 1); continue; }
+      let hold = false, run = false; for (const v of this.list) { const d = (v.s - w.s) * -v.dir, nx = w.x + w.d * 1.4; if (d > -v.hl && d < v.cur * 1.1 + v.hl && Math.abs(v.x - nx) < v.hw + .7 && v.cur > 2.2) hold = true; } for (const b of g.bikers) { const d = w.s - b.s; if (b.riding && d > -1 && d < b.v * .8 && Math.abs(b.x - w.x) < 2.6) { run = true; w.flee = w.flee || (b.x > w.x ? -1 : 1); if (b === p && d < b.v * .35 && !w.told) { w.told = true; g.talk.say('ped', 'Raahgeer'); } } }
+      if (run) { w.x += w.flee * 6.5 * dt; w.jump = Math.min(1, w.jump + dt * 5); } else { w.flee = 0; w.jump = Math.max(0, w.jump - dt * 2); if (!hold) w.x += w.d * w.v * dt; } w.still = hold && !run; }
+  }
+  drawPeople(limbs, time) { const t = this.g.track, q = {}; for (const w of this.cross) { t.pos(w.s, w.x, q); const dir = w.jump > .1 && w.flee ? w.flee : w.d; this.m.makeRotationY(q.a - dir * Math.PI / 2); this.m.scale(S1.set(w.h, w.h, w.h)); this.m.setPosition(q.x, q.y + .02 + Math.sin(w.jump * Math.PI) * .4, q.z); walkPose(time * (w.jump > .1 ? 14 : 6.4) + w.ph, w.jump > .1, this.m, this.j, w.still, w.still); limbs.person(this.j, w.look); } }
+}
+const S1 = new THREE.Vector3();

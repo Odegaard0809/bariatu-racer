@@ -1,0 +1,14 @@
+# Render Blueprint: New > Blueprint > pick this repository. One service serves the game and runs the races.
+services:
+  - type: web
+    name: bariatu-racer
+    runtime: node
+    region: singapore        # nearest Render region to Ranchi
+    plan: free               # sleeps after 15 quiet minutes; a paid plan stays awake
+    buildCommand: "true"     # nothing to build
+    startCommand: node server/server.mjs
+    healthCheckPath: /health
+    numInstances: 1          # rooms live in this one process; do not add a second instance
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: MAX_PLAYERS, value: "8" }

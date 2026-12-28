@@ -1,0 +1,34 @@
+// Rival brains: lane choice, overtaking, rubber-banding and four fighting temperaments, plus the traffic policeman.
+import { RIVALS, clamp, rng, humans } from './config.js';
+import { FIGHT, WEAPONS, arm } from './weapons.js';
+import { Biker } from './bike.js';
+const R = rng(Date.now() & 0xffff);
+// seven of the twelve, a fresh mix every race; Bunty never misses Bariatu, and Pal never misses Kokar
+function lineup(g, n) { const must = g.route.path === 'bariatu' ? ['Bunty'] : g.route.puja ? ['Pal from Kokar'] : [], pool = RIVALS.filter(r => !must.includes(r.name)); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; } const calm = pool.findIndex(r => r.signal === 'stop'); if (calm >= n - must.length) [pool[0], pool[calm]] = [pool[calm], pool[0]]; const out = [...RIVALS.filter(r => must.includes(r.name)), ...pool].slice(0, n); for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out; }
+export function makeRivals(g, n, routeIdx) {
+  const out = []; const base = g.aiBase || 35.8 + routeIdx * 2.1 + (g.level - 1) * 1.2, bump = g.challenge?.kind === 'ko' ? .94 : 1; const grid = lineup(g, n);
+  for (let i = 0; i < n; i++) { const d = grid[i]; const b = new Biker(g, { ...d, voice: d.voice, ai: true, rival: d, signal: d.signal, s: g.track.start - 6 - Math.floor((i + 1) / 2) * 4.2, x: (i & 1 ? -1.6 : -4.6), up: {} }); b.top = base * bump * (g.route.ease || 1) * (1.045 - i * .021) * (d.mood === 'fast' ? 1.03 : 1); b.acc = 10.5 + routeIdx * .8; b.hand = .85; arm(b, d.weapon); b.wCd = 2 + R() * 3; b.pref = -R.r(1.5, g.track.w(b.s) - 1.6); b.think = R(); out.push(b); }
+  return out;
+}
+export function makePolice(g, s) { const b = new Biker(g, { ai: true, police: true, name: 'Daroga ji', hi: 'दरोगा जी', mood: 'police', shirt: 0xb99a5c, pants: 0x8a7242, helmet: 0xf4f4f4, bike: 3, color: 0xf4f4f4, s, x: -2, up: {} }); b.top = g.player.top * 1.02; b.acc = 13; b.hand = .9; b.v = g.player.v; b.pref = -2; b.think = 0; b.yw = g.track.y(s); return b; }
+// only a couple of riders gang up on the player at once; the rest get on with racing
+export function choosePickers(g) { g.pickers = humans(g).flatMap(P => P.finished ? [] : pickersOf(g, P)); }
+function pickersOf(g, P) { return g.bikers.filter(b => b.ai && b.riding && !b.police && !b.finished && Math.abs(b.s - P.s) < 26 && (b.mood === 'agg' || b.mood === 'brawl' || b.angry > 0 && b.mood !== 'def')).sort((a, b) => Math.abs(a.s - P.s) - Math.abs(b.s - P.s)).slice(0, g.level + g.routeIdx > 4 ? 2 : 1); }
+// the human a rival is racing against right now: whoever is closest
+function nearestHuman(g, b) { if (!g.humans) return g.player; let o = null, d = 1e9; for (const h of g.humans) { if (h.gone) continue; const k = Math.abs(h.s - b.s) + (h.finished ? 500 : 0); if (k < d) { d = k; o = h; } } return o; }
+export function drive(g, b, dt) {
+  const inp = b.inp || (b.inp = { gas: 1, brake: 0, steer: 0 }), t = g.track, P = nearestHuman(g, b), W = t.w(b.s); if (!b.riding || !P) return inp;
+  if (b.finished) { inp.gas = 0; inp.brake = b.v > 4 ? .6 : 0; inp.steer = clamp((-W * .5 - b.x) * .4, -1, 1); return inp; }
+  b.angry = Math.max(0, (b.angry || 0) - dt); const ds = P.s - b.s, dx = P.x - b.x, close = Math.abs(ds) < 18 && P.riding, fight = b.police || g.pickers.includes(b);
+  // keep the pack together without making it feel glued
+  let k = 1; if (ds > 20) k = 1 + Math.min(.16, (ds - 20) / 500) / (1 + (b.kod || 0) * .7); else if (ds < -35) k = 1 - Math.min(.24, (-ds - 35) / 420); if (b.police) k = ds > 25 ? 1.22 : 1; b.boost = k; b.pick = ds > 25 ? 1.4 : 1;
+  let want = 1e3; if (fight && close && g.mode !== 'time') { want = P.v + clamp(ds * 1.1, -7, 9); } if (b.police && close) want = P.v + clamp(ds * .9, -9, 12); if (b.mood === 'fast' && close && ds < 6) want = 1e3; const curve = Math.max(Math.abs(t.k(b.s + b.v * .7)), Math.abs(t.k(b.s + b.v * .25))); want = Math.min(want, Math.sqrt(24 / Math.max(curve, .004))); { const lim = g.manners?.limit(b) ?? 1e3; want = Math.min(want, lim); } const mob = g.mob, jam = mob ? mob.full(b.s + 14) : 0; if (jam > .05) want = Math.min(want, 30 - 18.5 * Math.min(1, jam * 1.5) + (b.mood === 'fast' ? 1 : b.mood === 'def' ? -1 : 0));
+  b.think -= dt; if (b.think <= 0) {
+    b.think = .14 + R() * .08; let pref = b.pref; if (R() < .02) b.pref = pref = -R.r(1.2, W - 1.4); if (fight && close && Math.abs(ds) < 10) pref = P.x + (dx > 0 ? -1.45 : 1.45); else if (b.mood === 'def' && close && Math.abs(ds) < 9) pref = P.x > -W * .45 ? -W + 1.3 : -1.3;
+    let best = 1e9, bx = b.x; const look = Math.max(16, b.v * 1.7), lo = -W + .9, hi = W - .9; for (let x = lo; x <= hi; x += jam > .05 ? .6 : 1.15) { let c = Math.abs(x - b.x) * .5 + Math.abs(x - pref) * .55 + (x > 0 && jam <= .05 ? 2.5 : 0) + (jam > .05 ? Math.max(0, Math.abs(x - mob.mid(b.s + b.v * .6)) - .7) * 7 * jam : 0); for (const v of g.traffic.list) { if (v.path && b.signal === 'reckless') continue; const d = v.s - b.s; if (d < -v.hl - 1.4 || d > look) continue; const rel = b.v - v.cur * v.dir; if (rel < 1 && d > 5) continue; const gap = Math.abs(x - v.x) - v.hw; if (gap < .85) c += 60 * (1 - d / look) + 14; else if (gap < 1.4) c += 5; if (Math.abs(d) < v.hl + 2 && (v.x - b.x) * (v.x - x) < 0) c += 80; } const md = t.med(b.s + 12) || t.med(b.s + 24); if (md && Math.abs(x) < md + .9) c += 70; if (md && b.x * x < 0) c += 60; if (c < best) { best = c; bx = x; } } b.tx = bx; b.danger = best;
+  }
+  inp.steer = clamp(((b.tx ?? b.x) - b.x) * .62 - b.vx * .05 + t.k(b.s) * b.v * .5, -1, 1); inp.gas = b.v < want ? 1 : 0; inp.brake = b.v > want + 3 ? .7 : 0; if (b.danger > 60) { inp.gas = 0; inp.brake = .85; } if (b.held && b.v > want + .4) { inp.gas = 0; inp.brake = Math.max(inp.brake, .75); }
+  // swing at the player
+  if (P.riding && P.inv <= 0 && g.state === 'race') { const adx = Math.abs(dx); const Wp = b.weapon && b.wCd <= 0 && WEAPONS[b.weapon], F = FIGHT[b.style]; if (Wp && F && Math.abs(ds) < 1.8 && adx < Wp.range - .25 && adx > .3 && F.when(b, P, ds, adx, g) && R() < F.rate * (.35 + g.level * .1 + g.routeIdx * .05) * (fight ? 1 : .35) * dt) g.combat.swing(b, Math.sign(dx)); else if (Math.abs(ds) < 1.8 && adx < 2.3 && adx > .3) { const rate = { agg: 1.5, brawl: 1.25, fast: .3, def: .1, police: .8 }[b.mood] * (.2 + g.level * .11 + g.routeIdx * .07) * (fight ? 1 : .25) + (b.angry > 0 ? .7 : 0); if (R() < rate * dt) { const kick = b.mood === 'brawl' ? R() < .6 : R() < .3; const side = Math.sign(dx); kick ? g.combat.kick(b, side) : g.combat.punch(b, side); } } }
+  if ((P.pL || P.wL) && dx > 0 || (P.pR || P.wR) && dx < 0) if (Math.abs(ds) < 2.2 && Math.abs(dx) < 2.6 && R() < dt * (b.mood === 'def' ? 5 : b.mood === 'fast' ? 2.5 : .8)) b.dodge(-Math.sign(dx)); return inp;
+}

@@ -1,0 +1,21 @@
+{
+  "name": "bariatu-racer",
+  "version": "5.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server/server.mjs",
+    "build": "node tools/bundle.mjs && node tools/server.mjs",
+    "build:server": "node tools/server.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.0",
+    "ws": "^8.23.4"
+  },
+  "dependencies": {
+    "@fontsource/baloo-2": "*",
+    "three": "0.160.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

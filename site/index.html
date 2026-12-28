@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bariatu Racer</title>
+<meta name="claude:search" content="Bariatu Racer: a playable 3D arcade motorcycle racing and street-fighting game set in Ranchi, Jharkhand. Ride through traffic, punch and kick rival bikers, unlock bikes and nine routes with Hindi signboards and local landmarks. Works with keyboard or touch controls; bright truck-art look in the spirit of 1990s bike combat racers.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#17408b">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Game view"></canvas>
+<div id="speed" hidden></div>
+
+<section id="loading" class="screen">
+  <div class="logo"><p class="t1">BARIATU</p><p class="t2">RACER</p></div>
+  <div id="lbar"><i></i></div><p id="ltxt">Building Ranchi…</p>
+</section>
+
+<section id="hello" class="screen" hidden>
+  <form id="hform" class="hbox" novalidate>
+    <h2>AREY BHAI, NAAM TOH BATAO!</h2>
+    <label for="hname">Enter your rider name</label>
+    <input id="hname" type="text" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="go" aria-describedby="herr" data-focus>
+    <p id="herr" role="alert"></p>
+    <button class="btn go" type="submit">CHALO RACE SHURU KAREIN!</button>
+  </form>
+</section>
+
+<section id="menu" class="screen" hidden>
+  <header><h1 class="logo"><span class="t1">BARIATU</span><span class="t2">RACER</span></h1><p class="t3 hi">सड़क अपनी, रफ़्तार अपनी!</p><p id="mhello"></p></header>
+  <nav>
+    <button class="btn go big" data-go="race" data-focus>Start race<small id="mroute"></small></button>
+    <button class="btn mpb" data-go="mp">Multiplayer<small>Race your friends online</small></button>
+    <button class="btn" data-go="bikes">Select bike<small id="mbike"></small></button>
+    <button class="btn" data-go="routes">Select route<small>9 routes, 5 challenges</small></button>
+    <button class="btn" data-go="weapons">Select weapon<small id="mweapon"></small></button>
+    <button class="btn" data-go="garage">Garage<small>Upgrades and paint</small></button>
+    <button class="btn" data-go="board">Leaderboard</button>
+    <button class="btn" data-go="settings">Settings</button>
+  </nav>
+  <div class="purse"><span class="cash"></span><button id="full" class="btn sm" data-go="full" hidden>Full screen</button></div>
+  <p id="keys" class="keys"><b>WASD / arrows</b> ride <b>Z X</b> punch left, right <b>C</b> kick <b>V</b> swing weapon <b>R</b> switch <b>Space</b> dodge <b>H</b> horn <b>E</b> stop and eat <b>Esc</b> pause</p>
+</section>
+
+<section id="bikes" class="screen side" hidden>
+  <div class="bar"><button class="btn sm" data-go="menu">Back</button><h3>Select bike</h3><span class="cash"></span></div>
+  <button class="arr l" data-go="prev" aria-label="Previous bike">‹</button><button class="arr r" data-go="next" aria-label="Next bike">›</button>
+  <div id="bdots"></div><div id="bcard" class="card"></div>
+</section>
+
+<section id="weapons" class="screen full" hidden>
+  <div class="bar"><button class="btn sm" data-go="menu">Back</button><h3>Select weapon <span class="hi">हथियार चुनो</span></h3><span></span></div>
+  <div class="pane wide"><div id="wcards" class="wcards"></div><p class="note">You carry this into every race. Ride through a yellow ring to pick up more, or punch a rival who has one and you may take it. R or a tap on the weapon badge switches between two. Rivals follow the same damage, reach and cooldown.</p></div>
+</section>
+
+<section id="garage" class="screen side" hidden>
+  <div class="bar"><button class="btn sm" data-go="menu">Back</button><h3>Garage <span class="hi">मुन्ना मोटर गैरेज</span></h3><span class="cash"></span></div>
+  <div id="gcard" class="card"></div>
+</section>
+
+<section id="routes" class="screen full" hidden>
+  <div class="bar"><button class="btn sm" data-go="menu">Back</button><h3>Select route</h3><span class="cash"></span></div>
+  <div class="rwrap"><div id="rlist"></div><div class="rmap"><canvas id="map"></canvas><div id="rinfo"></div></div></div>
+</section>
+
+<section id="board" class="screen full" hidden>
+  <div class="bar"><button class="btn sm" data-go="menu">Back</button><h3>Leaderboard</h3><span></span></div>
+  <div class="pane"><div id="btabs"></div><div id="btable"></div></div>
+</section>
+
+<section id="settings" class="screen full" hidden>
+  <div class="bar"><button class="btn sm" data-go="menu">Back</button><h3>Settings</h3><span></span></div>
+  <div class="pane narrow"><label class="row" for="pname"><span>Rider name</span><input id="pname" type="text" autocomplete="off" spellcheck="false" aria-describedby="perr"></label><p id="perr" role="alert"></p><div id="slist"></div>
+  <p class="note">Progress is saved in this browser only. Roads, junctions, buildings and water © OpenStreetMap contributors (ODbL); heights from SRTM-based terrain tiles. Shops, bikes, riders and number plates are made up.</p></div>
+</section>
+
+<section id="mapcheck" class="screen full" hidden>
+  <div class="bar"><button class="btn sm" data-go="settings">Back</button><h3>Map accuracy report</h3><span></span></div>
+  <div class="pane" id="mcheck"></div>
+</section>
+
+<section id="results" class="screen full" hidden>
+  <div class="pane res"><div id="rhead" class="rhead"></div><div id="rsay"></div><div class="rcols"><dl id="rstats"></dl><ol id="rtable"></ol></div><div id="rnews"></div>
+  <div class="acts"><button class="btn go" data-go="nextrace" id="rnext" data-focus>Next race</button><button class="btn" data-go="restart">Race again</button><button class="btn" data-go="menu">Main menu</button></div></div>
+</section>
+
+<section id="mp" class="screen full" hidden>
+  <div class="bar"><button class="btn sm" data-go="menu">Back to single player</button><h3>Multiplayer <span class="hi">दोस्तों के साथ</span></h3><span></span></div>
+  <div class="pane"><div class="mpg">
+    <div class="mpc"><h2>Create race</h2><p>Open a private room, pick the route and send the code to your friends. Up to 8 of you can ride.</p><button class="btn go act" data-go="mp-create">Create race</button></div>
+    <form id="jform" class="mpc" novalidate><h2>Join race</h2><label for="jcode">Room code from your friend</label><input id="jcode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="5 letters" aria-describedby="mperr"><button class="btn go act" type="submit">Join race</button></form>
+  </div>
+  <p id="mperr" role="alert"></p><p id="mpbusy" role="status" hidden><i></i><span></span></p>
+  <button id="mpback" class="btn act" data-go="mp-back" hidden>Go back to room <b></b><small>Your place may still be there</small></button>
+  <p class="note">Every bike is open to everyone online and garage upgrades do not count, so it is down to riding. The daroga and the Durga Puja crowd are single player only.</p></div>
+</section>
+
+<section id="lobby" class="screen full" hidden>
+  <div class="bar"><button class="btn sm" data-go="mp-leave">Leave</button><h3>Race room</h3><button id="lclose" class="btn sm" data-go="mp-close" hidden>Close room</button></div>
+  <div class="lob">
+    <div class="lcol"><div class="lcodeb"><span>Room code</span><b id="lcode"></b><div><button class="btn sm" data-go="mp-copy">Copy code</button><button class="btn sm go" data-go="mp-share">Share invite</button></div></div>
+      <div class="lset"><h3>Race</h3><label><span>Route</span><select id="lroute"></select></label><p><span id="lsum"></span><button id="ldir" class="tab" data-go="mp-dir">⇄ Reverse</button></p><label><span>Time</span><select id="ltime"></select></label><label><span>AI rivals</span><select id="lfill"></select></label><label><span>Room for</span><select id="lmax"></select></label></div></div>
+    <div class="lcol"><h3>Riders <span id="lnum" class="hi"></span></h3><ol id="lppl"></ol></div>
+    <div class="lcol"><h3>Your bike</h3><label class="ln"><span>Name</span><input id="lname" type="text" autocomplete="off" spellcheck="false"></label><div id="lbike"></div><h3>Your weapon</h3><div id="lweap"></div></div>
+  </div>
+  <div class="lfoot"><p><span id="lwhy" role="status"></span><span id="lerr" role="alert"></span></p><button id="lgo" class="btn go big" data-go="mp-ready">I'M READY</button></div>
+</section>
+
+<section id="mres" class="screen full" hidden>
+  <div class="pane res"><div id="mrhead" class="rhead"></div><div id="mrtab"></div><p id="mrwhy" class="note"></p>
+  <div class="acts"><button id="mrlobby" class="btn go" data-go="mp-lobby">Race again / change route</button><button class="btn" data-go="mp-leave">Leave room</button></div></div>
+</section>
+
+<div id="hud" hidden>
+  <div class="hl"><div id="hpos"></div><div class="meters"><label><span id="hname2"></span><b><i id="hhp"></i></b></label><label><span>Bike</span><b><i id="hdur"></i></b></label><button type="button" id="hstick" data-tap="switch" hidden><svg viewBox="0 0 24 48" aria-hidden="true"></svg><span><b></b><em><i></i></em></span></button></div></div>
+  <div class="hc"><div class="tl"><div id="htime">0:00.0</div><span id="hpen" hidden></span></div><div id="hstrip"></div></div>
+  <div class="hr"><div class="stone"><span id="hto"></span><b id="hdist"></b></div><button id="hpause" data-go="pause" aria-label="Pause"><i></i><i></i></button></div>
+  <div id="hfoe" hidden><b></b><span><i></i></span></div>
+  <div id="hsig" hidden><i class="r"></i><i class="y"></i><i class="g"></i><b></b><span></span></div>
+  <div id="pani" hidden><h4>PANIPURI BREAK? 🌶️</h4><p id="ptxt"></p><p id="pnow"></p><div class="pb"><button type="button" data-act="interact" class="go">STOP &amp; EAT <kbd>E</kbd></button><button type="button" data-act="skip">KEEP RACING <kbd>Q</kbd></button></div></div>
+  <div id="eat" hidden><b>Panipuri</b><span></span><em><i></i></em></div>
+  <div class="spd"><div id="pow" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="22" r="14" fill="#d99a45"/><path d="M8 17a14 14 0 0 1 24 0q-4 5-12 5T8 17z" fill="#f0c274"/><ellipse cx="20" cy="15" rx="7.5" ry="4" fill="#3d2410"/><ellipse cx="20" cy="15.4" rx="6" ry="2.8" fill="#5f8a2c"/><path d="M27 9q6-5 9-2-2 5-9 5z" fill="#d6281f"/></svg><span><b>PANIPURI POWER</b><em><i></i></em></span><u></u></div><b id="hspd">0</b><small>km/h</small><em><span id="hscore">0</span> pts</em></div>
+  <div id="hrear"></div><div id="mwait" hidden></div><div id="toast" role="status"></div><div id="sub" aria-live="polite"></div><div id="tick"></div><div id="count" class="pop"></div>
+</div>
+
+<div id="touch" hidden>
+  <div class="steer"><button data-hold="left" aria-label="Steer left"><svg viewBox="0 0 40 40"><path d="M26 6 10 20l16 14z"/></svg></button><button data-hold="right" aria-label="Steer right"><svg viewBox="0 0 40 40"><path d="M14 6l16 14-16 14z"/></svg></button></div>
+  <div class="pads"><button class="pd" data-tap="punch">Punch<small>मुक्का</small></button><button class="kd" data-tap="kick">Kick<small>लात</small></button><button class="wd" data-tap="swing">Swing<small>घुमाओ</small></button><button class="dd" data-tap="dodge">Dodge</button><button class="hd" data-tap="horn">Horn</button><button class="bd" data-hold="brake">Brake</button><button class="gd" data-hold="gas">Gas</button></div>
+</div>
+
+<div id="pause" hidden><div class="pbox"><p class="hi">चाय ब्रेक</p><h2>Paused</h2><button class="btn go" data-go="resume">Resume</button><button class="btn" data-go="restart">Restart race</button><button class="btn" data-go="quit">Quit to menu</button></div></div>
+
+<div id="mbar" role="status" hidden></div><div id="mnote" role="status"></div>
+<div id="mquit" hidden><div class="pbox"><p class="hi">रेस चालू है</p><h2>The race goes on</h2><p class="note">Online races cannot be paused. Your friends are still riding.</p><button class="btn go" data-go="mp-stay">Keep riding</button><button class="btn" data-go="mp-leave">Leave race</button></div></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
