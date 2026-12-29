@@ -25,7 +25,7 @@ export class NetRace {
     if (g.night) { g.spot = new THREE.SpotLight(0xffe9c8, 420, 90, .40, .75, 1.2); g.scene.add(g.spot, g.spot.target); } for (const b of g.bikers) b.visual(.016); g.talk.reset(g); g.talk.nearDone = false;
     // while the server is in charge these only predict; the real thing arrives as an event
     g.crash = (b, cause) => n.guessCrash(b, cause); g.damage = none; g.nearMiss = none;
-    n.replayG = { track: t, world: g.world, rain: g.rain, traffic: { list: [] }, bikers: [], fx: mute, audio: mute, talk: { say: none }, ui: mute, scrape: none, crash: none, damage: none, nearMiss: none, onLand: none, shake: none, net: n }; n.replayC = new Collision(n.replayG); n.reset(m); return n;
+    n.replayG = { track: t, world: g.world, rain: g.rain, traffic: { list: [] }, bikers: [], fx: mute, audio: mute, talk: { say: none }, ui: mute, scrape: none, crash: none, damage: none, nearMiss: none, onLand: none, shake: none, net: n }; n.replayC = new Collision(n.replayG); g.cut = true; await g.warm(); n.reset(m); return n;
   }
   addRider(r, you) {
     const g = this.g, me = r.id === you, spec = BIKES[r.bike], b = new Biker(g, { bike: r.bike, id: r.id, name: r.name, hi: r.hi, ai: r.ai || undefined, human: !r.ai, mood: r.mood, type: r.type, voice: r.voice, signal: r.signal, color: r.ai ? undefined : spec.colors[r.color] ?? spec.colors[0], shirt: r.ai ? r.shirt : jersey(r.id), helmet: r.ai ? r.helmet : jersey(r.id), pants: r.ai ? undefined : 0x24304a, s: r.s, x: r.x, remote: !me });
@@ -60,7 +60,7 @@ export class NetRace {
   tick() {
     const g = this.g, p = g.player, raw = g.state === 'race' && !this.frozenInput ? g.input.read(g.auto) : { gas: 0, brake: 0, steer: 0 }, st = Math.round(raw.steer * 20), e = { q: ++this.seq, steer: st / 20, gas: raw.gas > .3 ? 1 : 0, brake: raw.brake > .3 ? 1 : 0, acts: this.acts.splice(0, 4) }; this.pend.push(e); if (this.pend.length > 150) this.pend.shift(); this.out.push([st, e.gas | e.brake << 1, ...e.acts]); p.inGas = e.gas; p.braking = e.brake; g.inp = e;
     this.prev = { s: p.s, x: p.x, yw: p.yw }; const c = this.countAt(e.q); if (g.state === 'count' && this.st !== 'wait') { const a = Math.ceil(g.count), b = Math.ceil(c); g.count = c; if (a !== b && b >= 0 && b < 4) { g.audio.beep(b === 0); this.ui.count(b); } if (c <= 0) { g.state = 'race'; p.v = 5; g.talk.say('start', g.talk.near(20, .6) || p); } }
-    if (g.state !== 'count') { for (const a of e.acts) this.doAct(p, a, true); this.own(p, e, true); } if (this.out.length >= 2) { this.link.send({ k: 'i', q: this.seq - this.out.length + 1, a: this.out, v: this.base.t }); this.out = []; }
+    if (g.state !== 'count') { for (const a of e.acts) this.doAct(p, a, true); this.own(p, e, true); } if (this.out.length >= 3) { this.link.send({ k: 'i', q: this.seq - this.out.length + 1, a: this.out, v: this.base.t }); this.out = []; }
   }
   countAt(q) { return this.base && this.st === 'count' ? this.base.count - (q - this.ack) * T : this.st === 'wait' ? 3.99 : 0; }
   own(p, e, live) {

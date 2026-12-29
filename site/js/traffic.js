@@ -27,6 +27,8 @@ export class Traffic {
   fill(t) { let s = t.start + 70; while (this.list.length < this.max && s < this.g.q.far + t.start) { this.spawn(s); s += this.r.r(8, 26); } }
   // the body of a vehicle: a mesh on screen, a bare transform on the server
   body(k, i) { const G = this.g; if (G.headless) { const m = new THREE.Object3D(); m.rotation.order = 'YXZ'; return [m, G.dims[k + i]]; } const g = this.geo[k + i] || (this.geo[k + i] = T[k].mk(i)), m = new THREE.Mesh(g, G.world.vmat), u = g.userData; m.castShadow = G.q.shadow > 0; m.rotation.order = 'YXZ'; G.blob(m, u.hw * 2 + .7, u.hl * 2 + .6); G.scene.add(m); return [m, u]; }
+  // one of every vehicle, so that none has to be made in mid-race
+  models() { const M = []; for (const k of KINDS) for (let i = 0; i < T[k].n; i++) { const g = this.geo[k + i] || (this.geo[k + i] = T[k].mk(i)); const m = new THREE.Mesh(g, this.g.world.vmat); m.castShadow = this.g.q.shadow > 0; M.push(m); } return M; }
   drop(i) { this.g.scene?.remove(this.list[i].m); this.list.splice(i, 1); }
   // place the instanced parts for this frame
   parts(time, dt) {
