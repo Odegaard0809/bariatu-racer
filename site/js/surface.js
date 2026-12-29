@@ -28,7 +28,7 @@ export function detail(small) {
   put(7, i => { const v = rows[i]; return [70 + 100 * v + 40 * mid[i], 255 * big[i], 30 + 170 * v + 40 * mid[i], 140]; });
   put(8, (i, x, y) => { const w = ((x >> 1) + (y >> 1)) & 1 ? 10 : -10; return [122 + w + 18 * big[i], 255 * big[i], 128 + w * 5 + 26 * mid[i], 128]; });
   put(9, i => [118 + 12 * big[i] + 10 * grit[i], 255 * Math.max(0, Math.min(1, (mid[i] - .55) * 5)), 126 + 10 * fine[i], 128 + 40 * (big[i] - .5)]);
-  arr = new THREE.DataArrayTexture(D, N, N, A); arr.format = THREE.RGBAFormat; arr.wrapS = arr.wrapT = THREE.RepeatWrapping; arr.minFilter = THREE.LinearMipmapLinearFilter; arr.magFilter = THREE.LinearFilter; arr.generateMipmaps = true; arr.anisotropy = small ? 2 : 8; arr.needsUpdate = true; return arr;
+  arr = new THREE.DataArrayTexture(D, N, N, A); arr.format = THREE.RGBAFormat; arr.wrapS = arr.wrapT = THREE.RepeatWrapping; arr.minFilter = THREE.LinearMipmapLinearFilter; arr.magFilter = THREE.LinearFilter; arr.generateMipmaps = true; arr.anisotropy = small ? 6 : 8; arr.needsUpdate = true; return arr;
 }
 //            plain plast conc metal chrome paint rubb glass fabr bark asph soil paver rock grass skin
 const LAY = [9, 0, 1, 9, 9, 9, 8, 9, 8, 7, 2, 3, 4, 5, 6, 8], SCL = [.6, .30, .28, .5, .5, .5, 3, .5, 2.6, .9, .42, .3, .42, .085, .55, 3], ROU = [.72, .93, .9, .46, .17, .24, .9, .06, .93, .95, .9, .98, .9, .92, .97, .62], MET = [0, 0, 0, .45, 1, .12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], BMP = [0, .5, .7, .15, 0, 0, .3, 0, .25, 1.3, .8, .9, 1, 2.2, 1.1, .05], ALB = [.12, .9, 1, .5, .1, 0, .5, 0, .4, 1, 1, 1, 1, 1, 1, .15], DRT = [.05, .55, .5, .35, .05, .05, .1, 0, .1, .2, .3, .2, .4, .0, .0, 0];

@@ -22,7 +22,7 @@ let game, ui; const app = {
   pause(on, quiet) { if (game?.net && !game.net.done && !quiet) { ui.mp.menu(on); return; } paused = on; if (on) game?.talk?.voice.stop(); ui.pause(on); if (!quiet || !on) audio.pause(on); input.k = {}; input.t = {}; last = 0; },
 };
 const wait = ms => new Promise(r => setTimeout(r, ms)); let last = 0;
-function loop(ts) { requestAnimationFrame(loop); if (manual) return; const dt = last ? (ts - last) / 1000 : 1 / 60; last = ts; if (paused || busy || still || !game.player || !game.fx || game.state === 'loading' || document.hidden) return; game.frame(dt); if (dt < .2) game.adapt(dt * 1000); }
+function loop(ts) { requestAnimationFrame(loop); if (manual) return; const dt = last ? (ts - last) / 1000 : 1 / 60; last = ts; if (paused || busy || still || !game.player || !game.fx || game.state === 'loading' || document.hidden) return; game.adapt(dt * 1000); game.frame(dt); /* adapt first: resizing empties the canvas, which would flash */ }
 async function boot() {
   try { game = new Game($('#view'), prog, audio, input); } catch (e) { $('#ltxt').textContent = 'This browser could not start WebGL. Try Chrome, Edge, Firefox or Safari with hardware graphics on.'; return; }
   ui = new UI(game, prog, audio, app, new PlayerIdentitySystem(prog)); await loadLibrary(); game.talk = new DialogueEngine(ui, audio, prog.d.set); game.setQuality(prog.d.set); game.auto = app.auto(); try { await Promise.race([Promise.all(['700 20px "Baloo 2"', '800 20px "Baloo 2"'].flatMap(f => [document.fonts.load(f, 'राँची'), document.fonts.load(f, 'Ranchi')])), wait(4000)]); } catch {}

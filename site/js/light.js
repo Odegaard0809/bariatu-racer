@@ -45,7 +45,7 @@ gl_FragColor=vec4(1.-clamp(o/10.*2.7,0.,.85)*smoothstep(150.,60.,q),q,0.,1.);}`,
     this.bl = M('varying vec2 v;uniform sampler2D a;uniform vec2 d;void main(){vec3 c=texture2D(a,v).rgb*.227;c+=(texture2D(a,v+d*1.385).rgb+texture2D(a,v-d*1.385).rgb)*.316;c+=(texture2D(a,v+d*3.23).rgb+texture2D(a,v-d*3.23).rgb)*.0703;gl_FragColor=vec4(c,1.);}', { a: V(null), d: V(new THREE.Vector2()) });
     this.mix = M(`varying vec2 v;uniform sampler2D a,o,b1,b2;uniform vec2 px,opx;uniform float ex,bk,ak,sp,sat,wet,tm;uniform vec3 tint;
 vec3 aces(vec3 c){c*=ex/.6;const mat3 I=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),O=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);c=I*c;c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081);return clamp(O*c,0.,1.);}
-void main(){vec2 e=v-vec2(.5,.52);float r2=dot(e,e);vec3 c=texture2D(a,v).rgb;if(sp>.01){float k=smoothstep(.05,.34,r2)*sp*.052;float w=1.;for(int i=1;i<6;i++){float g=float(i)/5.;c+=texture2D(a,v-e*k*g).rgb;w+=1.;}c/=w;}
+void main(){vec2 e=v-vec2(.5,.52);float r2=dot(e,e);vec3 c=texture2D(a,v).rgb;if(sp>.01){float k=smoothstep(.12,.42,r2)*sp*.022;float w=1.;for(int i=1;i<6;i++){float g=float(i)/5.;c+=texture2D(a,v-e*k*g).rgb;w+=1.;}c/=w;}
 if(ak>.01){float s=0.,w=0.;vec2 q0=texture2D(o,v).rg;for(int y=-2;y<2;y++)for(int x=-2;x<2;x++){vec2 q=texture2D(o,v+(vec2(x,y)+.5)*opx).rg;float g=exp(-abs(q.y-q0.y)/(q0.y*.04+.05));s+=q.r*g;w+=g;}c*=mix(1.,w>.01?s/w:1.,ak);}
 if(bk>.001)c+=(texture2D(b1,v).rgb*.55+texture2D(b2,v).rgb*.75)*bk;c=aces(c);
 float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);c=mix(c*c*(3.-2.*c),c,.72);c*=tint;c*=1.-r2*.42;
