@@ -2,7 +2,7 @@
 // patch to the standard PBR material picks the right one per surface, so a whole street still draws in a few calls.
 import * as THREE from 'three';
 export const S = { PLAIN: 0, PLASTER: 1, CONCRETE: 2, METAL: 3, CHROME: 4, PAINT: 5, RUBBER: 6, GLASS: 7, FABRIC: 8, BARK: 9, ASPHALT: 10, SOIL: 11, PAVER: 12, ROCK: 13, GRASS: 14, SKIN: 15 };
-export const uni = { time: { value: 0 }, wet: { value: 0 }, night: { value: 0 }, wind: { value: 1 }, haze: { value: new THREE.Color(0xc9d6dc) }, sunC: { value: new THREE.Color(1, 1, 1) }, sunD: { value: new THREE.Vector3(0, 1, 0) }, hz: { value: new THREE.Vector4(900, 1, 0, 0) } };
+export const uni = { time: { value: 0 }, wet: { value: 0 }, night: { value: 0 }, wind: { value: 1 }, haze: { value: new THREE.Color(0xc9d6dc) }, sunC: { value: new THREE.Color(1, 1, 1) }, sunD: { value: new THREE.Vector3(0, 1, 0) }, hz: { value: new THREE.Vector4(900, 1, 0, 0) }, lamps: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -999, 0, 0)) }, cam: { value: new THREE.Vector3() } };
 let arr = null; const N0 = 512;
 function lattice(p, seed) { const a = new Float32Array(p * p); let s = seed * 7919 + 1 | 0; for (let i = 0; i < a.length; i++) { s = Math.imul(s ^ s >>> 15, 1 | s); s = s + 0x6D2B79F5 | 0; a[i] = ((s ^ s >>> 14) >>> 0) / 4294967296; } return a; }
 // tileable value noise added into out
@@ -35,6 +35,7 @@ const LAY = [9, 0, 1, 9, 9, 9, 8, 9, 8, 7, 2, 3, 4, 5, 6, 8], SCL = [.6, .30, .2
 const ga = (n, a) => `const float ${n}[16]=float[16](${a.map(v => v.toFixed(3)).join(',')});`;
 export const HEAD = `uniform highp sampler2DArray dTex;uniform float uWet,uNight;varying vec3 vWP;varying vec3 vWN;varying vec3 vDP;flat varying float vS;varying float vAO;
 ${ga('LAY', LAY)}${ga('SCL', SCL)}${ga('ROU', ROU)}${ga('MET', MET)}${ga('BMP', BMP)}${ga('ALB', ALB)}${ga('DRT', DRT)}
+uniform vec4 uLamp[4];
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 vec3 bumpN(vec3 P,vec3 N,float h,float k){vec3 sx=dFdx(P),sy=dFdy(P);vec3 r1=cross(sy,N),r2=cross(N,sx);float det=dot(sx,r1);vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(det)*N-k*g);}
@@ -44,8 +45,13 @@ export const FOG = `
 #ifdef USE_FOG
 float fd=vFogDepth;float ff=1.-exp(-pow(max(fd-hzP.z,0.)/hzP.x,1.25));ff*=hzP.y;vec3 vd=normalize(vWP-cameraPosition);float sg=pow(max(dot(vd,sunDir),0.),6.);gl_FragColor.rgb=mix(gl_FragColor.rgb,hazeC+sunCol*sg*.10,clamp(ff,0.,.985));
 #endif
+#ifdef MIRROR
+gl_FragColor.a=.5-.5*clamp(mirr,0.,1.);
+#endif
 `;
-export function bind(sh, small) { Object.assign(sh.uniforms, { dTex: { value: detail(small) }, uWet: uni.wet, uNight: uni.night, uTime: uni.time, uWind: uni.wind, hazeC: uni.haze, sunCol: uni.sunC, sunDir: uni.sunD, hzP: uni.hz }); }
+// sodium street lamps: soft light that falls off with distance and angle, plus a highlight that stretches out on wet ground
+export const LAMPF = `vec3 lampAt(vec3 L,vec3 N,vec3 V,float ro,vec3 al){float d2=dot(L,L);vec3 l=L*inversesqrt(d2);float down=smoothstep(.05,.75,l.y);float nl=max(dot(N,l),0.);vec3 h=normalize(l+V);float a=max(ro*ro,.012),nh=max(dot(N,h),0.),q=nh*nh*(a*a-1.)+1.;float sp=min(a*a/(3.14159*q*q),24.)*.05/(.2+.8*max(dot(l,h),.1));return vec3(1.,.62,.30)*down*l.y*l.y*nl/(d2+9.)*(al*.318+sp);}`;
+export function bind(sh, small) { Object.assign(sh.uniforms, { dTex: { value: detail(small) }, uWet: uni.wet, uNight: uni.night, uTime: uni.time, uWind: uni.wind, hazeC: uni.haze, sunCol: uni.sunC, sunDir: uni.sunD, hzP: uni.hz, uLamp: uni.lamps }); }
 export const FOGH = 'uniform vec3 hazeC,sunCol,sunDir;uniform vec4 hzP;\n';
 // city: static street geometry (world-space grain); vehicle: moving things (object-space grain)
 export function cityMaterial(atlas, o = {}) {
@@ -58,7 +64,7 @@ vec4 wq=vec4(transformed,1.);vec3 wn=objectNormal;
 wq=instanceMatrix*wq;wn=mat3(instanceMatrix)*wn;
 #endif
 vDP=${o.object ? 'position' : '(modelMatrix*wq).xyz'};vWP=(modelMatrix*wq).xyz;vWN=${o.object ? 'normal' : 'normalize(mat3(modelMatrix)*wn)'};vS=aS;vAO=1.;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD + FOGH + 'vec4 dt;int sid;float dfade,glz;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD + LAMPF + FOGH + (o.object ? '' : '#define MIRROR\n') + 'vec4 dt;int sid;float dfade,glz,mirr=-1.;')
       .replace('#include <map_fragment>', `sid=int(vS+.5);vec3 an=abs(vWN);vec2 duv=an.y>.62?vDP.xz:an.x>an.z?vDP.zy:vDP.xy;dfade=1.-smoothstep(28.,75.,length(vViewPosition));dt=texture(dTex,vec3(duv*SCL[sid],LAY[sid]));glz=sid==7?1.:0.;
 #ifdef USE_MAP
 vec4 tx=texture2D(map,vMapUv);diffuseColor*=vec4(tx.rgb,1.);
@@ -69,19 +75,27 @@ vec4 tx=texture2D(map,vMapUv);diffuseColor*=vec4(tx.rgb,1.);
 #ifdef USE_EMISSIVEMAP
 vec3 mk=texture2D(emissiveMap,vEmissiveMapUv).rgb;glz=max(glz,smoothstep(.35,.7,mk.g));
 #endif
-${o.object ? '' : 'float wt=uWet*(an.y>.5?1.:.45);diffuseColor.rgb*=1.-.38*wt*step(.5,roughnessFactor);roughnessFactor=mix(roughnessFactor,roughnessFactor*.42,wt);'}
+${o.object ? '' : 'float wt=uWet*(an.y>.5?.55+.45*smoothstep(.35,.7,vn(vWP.xz*.45)):.45);mirr=an.y>.8?wt*.45*step(.5,ROU[sid]):0.;diffuseColor.rgb*=1.-.38*wt*step(.5,roughnessFactor);roughnessFactor=mix(roughnessFactor,roughnessFactor*.42,wt);'}
 roughnessFactor=clamp(mix(roughnessFactor,.07,glz),.04,1.);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.45,glz*step(6.5,vS)*step(vS,7.5));`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mix(MET[sid],.0,glz);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 if(dfade>.01&&BMP[sid]>.02)normal=bumpN(-vViewPosition,normal,dt.b*BMP[sid]*.02*dfade/max(SCL[sid],.2)*.55,1.);`)
       .replace('#include <emissivemap_fragment>', `
 #ifdef USE_EMISSIVEMAP
-totalEmissiveRadiance=diffuseColor.rgb*mk.r*(uNight*1.25+.02)+vec3(1.,.66,.34)*mk.b*uNight*(.10+.42*h21(floor(vWP.xz*.31)+floor(vWP.y*.32)))+diffuseColor.rgb*uNight*vec3(.115,.078,.046)*${(o.glow || 1).toFixed(1)};
+totalEmissiveRadiance=diffuseColor.rgb*mk.r*(uNight*1.25+.02)+mix(vec3(1.,.62,.30),vec3(.80,.92,1.),step(.78,h21(floor(vWP.xz*.31)+floor(vWP.y*.32)+5.)))*mk.b*uNight*(.04+.50*pow(h21(floor(vWP.xz*.31)+floor(vWP.y*.32)),1.6))*(.35+.9*vn(vec2((vWP.x+vWP.z)*2.6,vWP.y*.5)))*(.6+.5*fract(vWP.y*.32))+diffuseColor.rgb*uNight*vec3(.050,.040,.034)*${(o.glow || 1).toFixed(1)};
 #else
-totalEmissiveRadiance=diffuseColor.rgb*uNight*vec3(.115,.078,.046);
+totalEmissiveRadiance=diffuseColor.rgb*uNight*vec3(.050,.040,.034);
 #endif`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-if(glz>.01){float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);reflectedLight.indirectSpecular*=1.+glz*(.35+1.1*fr);}${o.object ? 'if(sid==5)reflectedLight.indirectSpecular*=2.2;' : ''}`)
+if(glz>.01){float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);reflectedLight.indirectSpecular*=1.+glz*(.35+1.1*fr);}
+vec3 vv=normalize(vViewPosition);
+${o.object ? `// clear coat: a thin, sharp mirror over the paint colour, strongest at a glancing angle, with a little metal flake under it
+if(sid==5||sid==4){float nv=clamp(dot(normal,vv),0.,1.),fc=.04+.96*pow(1.-nv,5.);fc=sid==5?max(fc,.055):0.;
+#ifdef ENVMAP_TYPE_CUBE_UV
+vec3 cc=getIBLRadiance(vv,normal,.05);reflectedLight.indirectDiffuse*=1.-fc*.6;reflectedLight.indirectSpecular+=cc*fc*2.4;
+#endif
+if(sid==5){float fk=step(.985,h21(floor(vDP.xy*260.)+floor(vDP.z*260.)))*pow(nv,3.);reflectedLight.directSpecular+=reflectedLight.directDiffuse*fk*1.6;}}` : ''}
+if(uNight>.01){vec3 wN=normalize((vec4(normal,0.)*viewMatrix).xyz),wV=normalize(cameraPosition-vWP);for(int i=0;i<${o.small ? 2 : 4};i++){vec4 lp=uLamp[i];if(lp.w>.01)reflectedLight.directDiffuse+=lampAt(lp.xyz-vWP,wN,wV,roughnessFactor,diffuseColor.rgb)*lp.w*uNight;}}`)
       .replace('#include <fog_fragment>', FOG);
   };
   m.customProgramCacheKey = () => 'city' + (o.glow || '') + (o.object ? 'o' : 'w') + (atlas ? 1 : 0) + (o.small ? 's' : ''); return m;

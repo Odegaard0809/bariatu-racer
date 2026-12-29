@@ -1,7 +1,7 @@
 // Cash, garage, unlocks and leaderboard, kept in localStorage.
 import { SAVE_KEY, BIKES, UPGRADES } from './config.js';
 import { ROUTES } from './routes.js';
-const fresh = () => ({ v: 1, name: '', cash: 1500, bike: 'heera', weapon: 'hockey', owned: ['heera'], up: {}, color: {}, open: [ROUTES[0].id], level: {}, best: {}, done: {}, board: [], runs: 0, ach: {}, stats: { races: 0, finishes: 0, wins: 0, ko: 0, near: 0, panipuri: 0, redJumps: 0, obeyed: 0, penalty: 0 }, set: { music: true, sfx: true, auto: null, gfx: 'auto', time: 'day', shadow: 'auto', res: 'auto', post: 'auto' } });
+const fresh = () => ({ v: 1, name: '', cash: 1500, bike: 'heera', weapon: 'hockey', owned: ['heera'], up: {}, color: {}, open: [ROUTES[0].id], level: {}, best: {}, done: {}, board: [], runs: 0, ach: {}, stats: { races: 0, finishes: 0, wins: 0, ko: 0, near: 0, panipuri: 0, redJumps: 0, obeyed: 0, penalty: 0 }, set: { music: true, sfx: true, auto: null, gfx: 'auto', time: 'evening', shadow: 'auto', res: 'auto', post: 'auto' } });
 export class Progress {
   constructor() { this.d = fresh(); try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1) this.d = { ...this.d, ...s, set: { ...this.d.set, ...s.set }, stats: { ...this.d.stats, ...s.stats, ...(s.stats ? {} : { races: s.runs || 0 }) } }; } catch {}
     // routes added in an update sit between older ones: anything before the furthest open route is open too
