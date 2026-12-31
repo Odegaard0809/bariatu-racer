@@ -123,8 +123,8 @@ About 170 m before the thela two round buttons appear beside the other controls:
 
 - Every line, character voice, cooldown and location comment is in `site/data/dialogue.json`, grouped by category. Edit that file; no code changes are needed. Each line has a Hinglish and a Devanagari version, and `{name}` becomes the player's name.
 - After editing, run `node tools/bundle.mjs`. It refreshes the offline file and `dialogue-data.js`, the copy used if a host will not serve JSON.
-- The lines are spoken by recorded clips in `site/assets/voices.bin`, one voice for each kind of rider. They were made with the open Kokoro speech model (`art/voice_build.py`, inside `art/art-sources.zip`). A line without a clip is shown as a subtitle only, so after adding a line, run that script to give it a voice.
-- To use your own recordings, save them as `art/clips/<line-id>.<voice>.mp3` and run the script: it keeps clips that exist and packs them all. `node tools/voices.mjs > VOICE_LINES.csv` lists every line with its id.
+- The lines are shown as text only. There are no spoken voices.
+- How long a fall takes is `FALL` in `tuning.js`.
 - On phones sound starts with the first touch and is checked again on every touch (`watch()` in `audio.js`).
 
 ## Before publishing publicly

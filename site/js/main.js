@@ -21,7 +21,7 @@ let game, ui; const app = {
   async race(o) { if (busy) return; if (!ui.id.known) return ui.askName(o); busy = true; app.lastRace = o; app.pause(false, true); ui.clearHud(); game.state = 'loading'; ui.load(0, tips[Math.floor(Math.random() * tips.length)]); await wait(30); await game.start(o, p => ui.load(p)); audio.duck = true; audio.apply(); ui.screen(null); busy = false; last = 0; },
   // multiplayer: load the city behind the loading screen, then hand over to the server
   get loading() { return busy; }, still(v) { still = v; }, async netRace(m, build) { busy = true; paused = false; ui.pause(false); ui.clearHud(); game.state = 'loading'; ui.load(0, tips[Math.floor(Math.random() * tips.length)]); await wait(30); try { await build(p => ui.load(p)); } finally { busy = false; } audio.duck = true; audio.pause(false); audio.apply(); ui.screen(null); input.k = {}; input.t = {}; last = 0; },
-  pause(on, quiet) { if (game?.net && !game.net.done && !quiet) { ui.mp.menu(on); return; } paused = on; if (on) game?.talk?.voice.stop(); ui.pause(on); if (!quiet || !on) audio.pause(on); input.k = {}; input.t = {}; last = 0; },
+  pause(on, quiet) { if (game?.net && !game.net.done && !quiet) { ui.mp.menu(on); return; } paused = on; ui.pause(on); if (!quiet || !on) audio.pause(on); input.k = {}; input.t = {}; last = 0; },
 };
 const wait = ms => new Promise(r => setTimeout(r, ms)); let last = 0;
 function loop(ts) { requestAnimationFrame(loop); if (manual) return; const dt = last ? (ts - last) / 1000 : 1 / 60; last = ts; if (paused || busy || still || !game.player || !game.fx || game.state === 'loading' || document.hidden) return; game.adapt(dt * 1000); game.frame(dt); /* adapt first: resizing empties the canvas, which would flash */ }

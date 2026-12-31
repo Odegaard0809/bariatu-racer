@@ -1,5 +1,4 @@
-// Prints every dialogue line as CSV. The spoken clips are made by art/voice_build.py; to use your own recording, save it as
-// clips/<line-id>.<voice>.mp3 (voice: player, local, boast ...) and run art/voice_build.py again: it keeps clips that exist and packs them all.
+// Prints every dialogue line as CSV, for proofreading or translation.
 import { readFileSync } from 'node:fs';
 const d = JSON.parse(readFileSync(new URL('../site/data/dialogue.json', import.meta.url), 'utf8')), slug = t => t.split('|')[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), q = s => `"${String(s).replace(/"/g, '""')}"`, out = [];
 const add = (cat, who, ev, a) => a.forEach(t => { const [ro, hi] = t.split('|'); out.push([slug(t), cat, who, ev, ro, hi]); });

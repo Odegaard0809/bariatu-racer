@@ -7,6 +7,8 @@ export const PANIPURI = {
   maxSpeed: 14,             // m/s; the speedometer shows three times this, so 42
   acceleration: 1.15, topSpeed: 1.10, stamina: 1.20, combat: 1.10, duration: 30, // Panipuri Power
 };
+// after a fall, in seconds: how long you lie there, getting to your feet, running to the bike (m/s), getting on. The rivals lie longer.
+export const FALL = { lie: .8, lieMost: 1.6, rival: 2.6, rivalMost: 2.8, up: .28, run: 11, runMost: 1.8, mount: .38 };
 export const SIGNAL = {
   green: 15, yellow: 3, red: 14, clear: 1.2, // seconds; 'clear' is the pause before cross traffic starts
   penalty: 10, repeatStep: 5,  // first red costs 10 s, the second 15 s, the third 20 s ...
