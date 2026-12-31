@@ -152,7 +152,9 @@
     "Kaahe tej ban raha hai?|काहे तेज बन रहा है?",
     "Bahut ud raha hai ka?|बहुत उड़ रहा है का?",
     "Zyada hero banne ka zaroorat nahi hai!|ज़्यादा हीरो बनने का ज़रूरत नहीं है!",
-    "Ruk ja, abhi samjhate hain!|रुक जा, अभी समझाते हैं!"
+    "Ruk ja, abhi samjhate hain!|रुक जा, अभी समझाते हैं!",
+    "Kaisan laagal re babu?|कइसन लागल रे बाबू?",
+    "Johar bol ke maare hain, bura mat maano!|जोहार बोल के मारे हैं, बुरा मत मानो!"
    ],
    "p_gothit": [
     "Kaahe kechaayin kar raha hai?|काहे केचाईन कर रहा है?",
@@ -166,7 +168,9 @@
     "Ruk tora, abhi aate hain!|रुक तोरा, अभी आते हैं!",
     "Chot lagta hai re!|चोट लगता है रे!",
     "Mummy ko mat batana ee sab!|मम्मी को मत बताना ई सब!",
-    "Itna bhi kya jaldi hai bhai?|इतना भी क्या जल्दी है भाई?"
+    "Itna bhi kya jaldi hai bhai?|इतना भी क्या जल्दी है भाई?",
+    "Arey dada re! Kaahe maarat his?|अरे दादा रे! काहे मारत हिस?",
+    "Dada re, kapaar phoot gelak!|दादा रे, कपार फूट गेलक!"
    ],
    "p_ko": [
     "Gaye beta!|गए बेटा!",
@@ -176,7 +180,8 @@
     "RIMS ka rasta seedha hai!|रिम्स का रास्ता सीधा है!",
     "Dhool jhaad ke aa jaana!|धूल झाड़ के आ जाना!",
     "Road ka namoona dekh liya?|रोड का नमूना देख लिया?",
-    "Chappal idhar hi reh gaya tumhara!|चप्पल इधर ही रह गया तुम्हारा!"
+    "Chappal idhar hi reh gaya tumhara!|चप्पल इधर ही रह गया तुम्हारा!",
+    "Gir gelak re! Uth babu, uth!|गिर गेलक रे! उठ बाबू, उठ!"
    ],
    "bump": [
     "Betta, aankh hai ki dhibri?|बेट्टा, आँख है कि ढिबरी?",
@@ -196,12 +201,14 @@
     "Gaadi naya hai re, dent mat maar!|गाड़ी नया है रे, डेंट मत मार!",
     "Brake naam ka cheez suna hai?|ब्रेक नाम का चीज़ सुना है?",
     "Ka re, dekh ke nahi chala sakta?|का रे, देख के नहीं चला सकता?",
-    "Itna bhi kya jaldi hai bhai?|इतना भी क्या जल्दी है भाई?"
+    "Itna bhi kya jaldi hai bhai?|इतना भी क्या जल्दी है भाई?",
+    "Aankh nakhe ka re?|आँख नखे का रे?"
    ],
    "duck": [
     "Bach gaye!|बच गए!",
     "Hawa mein maar raha hai, hawa mein!|हवा में मार रहा है, हवा में!",
-    "Nishana theek karo bhai!|निशाना ठीक करो भाई!"
+    "Nishana theek karo bhai!|निशाना ठीक करो भाई!",
+    "Nakhe laagal! Nakhe laagal!|नखे लागल! नखे लागल!"
    ],
    "steal": [
     "Danda ab hamra hai!|डंडा अब हमरा है!",
@@ -237,7 +244,10 @@
     "Aage se dekho, peeche hum hain!|आगे से देखो, पीछे हम हैं!",
     "Kaahe peeche chhoot gaye?|काहे पीछे छूट गए?",
     "Chal bhai, nikalte hain!|चल भाई, निकलते हैं!",
-    "Hawa aane do!|हवा आने दो!"
+    "Hawa aane do!|हवा आने दो!",
+    "Dekh re, Ranchi ka chhauwa jaat he!|देख रे, राँची का छउवा जात हे!",
+    "Hat re babu, rasta chhod!|हट रे बाबू, रस्ता छोड़!",
+    "Tor gaadi mein dam nakhe ka re?|तोर गाड़ी में दम नखे का रे?"
    ]
   },
   "getting_overtaken": {
@@ -252,7 +262,9 @@
     "Bahut tez ban raha hai!|बहुत तेज़ बन रहा है!",
     "Abhi aate hain tumhare peeche!|अभी आते हैं तुम्हारे पीछे!",
     "Ee toh nikal gaya!|ई तो निकल गया!",
-    "Ka kar raha hai be?|का कर रहा है बे?"
+    "Ka kar raha hai be?|का कर रहा है बे?",
+    "Etna jaldi kahan jaat his re?|एतना जल्दी कहाँ जात हिस रे?",
+    "Ruk re babu, hum bhi aawat hain!|रुक रे बाबू, हम भी आवत हैं!"
    ]
   },
   "crashes": {
@@ -268,7 +280,8 @@
     "Bhai, zameen se milna zaroori tha ka?|भाई, ज़मीन से मिलना ज़रूरी था का?",
     "Aaram se chala na!|आराम से चला ना!",
     "Ab uth bhi jao!|अब उठ भी जाओ!",
-    "{name}, sambhal ke bhai!|{name}, सँभल के भाई!"
+    "{name}, sambhal ke bhai!|{name}, सँभल के भाई!",
+    "Dada re! Gir gelak bechara!|दादा रे! गिर गेलक बेचारा!"
    ],
    "r_crash": [
     "Ek gaya kaam se!|एक गया काम से!",
@@ -287,7 +300,8 @@
     "Auto wale bhaiya, side ka matlab side hota hai!|ऑटो वाले भैया, साइड का मतलब साइड होता है!",
     "Itna traffic mein toh paidal jeet jaate!|इतना ट्रैफ़िक में तो पैदल जीत जाते!",
     "Horn se road khali hota toh airport ban jaata!|हॉर्न से रोड ख़ाली होता तो एयरपोर्ट बन जाता!",
-    "Bus rok ke gappa maar raha hai, dekho!|बस रोक के गप्पा मार रहा है, देखो!"
+    "Bus rok ke gappa maar raha hai, dekho!|बस रोक के गप्पा मार रहा है, देखो!",
+    "Ee jaam kab khulega re dada!|ई जाम कब खुलेगा रे दादा!"
    ],
    "close": [
     "Agar sata na be, maar ho jaega!|अगर सटा ना बे, मार हो जाएगा!",
@@ -328,7 +342,8 @@
     "Chaai garam! Chaai!|चाय गरम! चाय!",
     "Phuchka khaiye didi, teekha wala!|फुचका खाइए दीदी, तीखा वाला!",
     "Rugda-khukhdi, aakhri maal hai!|रुगड़ा-खुखड़ी, आख़िरी माल है!",
-    "Litti-chokha, das rupaya plate!|लिट्टी-चोखा, दस रुपया प्लेट!"
+    "Litti-chokha, das rupaya plate!|लिट्टी-चोखा, दस रुपया प्लेट!",
+    "Chilka roti! Dhuska! Garam garam!|छिलका रोटी! धुस्का! गरम गरम!"
    ],
    "auto": [
     "Aaiye baithiye, bas ek sawaari!|आइए बैठिए, बस एक सवारी!",
@@ -421,7 +436,9 @@
     "Ee hui na baat!|ई हुई ना बात!",
     "Ranchi ka naam roshan kar diye!|राँची का नाम रोशन कर दिए!",
     "Ab bolo, kaun tha tez?|अब बोलो, कौन था तेज़?",
-    "Chalo bhai, chai pilao!|चलो भाई, चाय पिलाओ!"
+    "Chalo bhai, chai pilao!|चलो भाई, चाय पिलाओ!",
+    "Jeet gaye re babu! Dhuska khilao sabko!|जीत गए रे बाबू! धुस्का खिलाओ सबको!",
+    "Johar Jharkhand! Ee jeet hamar gaon ke naam!|जोहार झारखंड! ई जीत हमर गाँव के नाम!"
    ],
    "p_ok": [
     "Chalo, izzat bach gaya!|चलो, इज़्ज़त बच गया!",
@@ -436,7 +453,8 @@
     "Kal aao, kal dikhate hain!|कल आओ, कल दिखाते हैं!",
     "Haare nahi hain, chhod diye hain!|हारे नहीं हैं, छोड़ दिए हैं!",
     "Signal wala time jod do, phir dekho!|सिग्नल वाला टाइम जोड़ दो, फिर देखो!",
-    "Ee race practice tha, asli kal hai!|ई रेस प्रैक्टिस था, असली कल है!"
+    "Ee race practice tha, asli kal hai!|ई रेस प्रैक्टिस था, असली कल है!",
+    "Kaal phir aayenge babu, tab dekhna!|काल फिर आएंगे बाबू, तब देखना!"
    ]
   },
   "rival_banter": {
@@ -445,7 +463,8 @@
     "Race ke baad chai tumhare taraf se, {name}!|रेस के बाद चाय तुम्हारे तरफ़ से, {name}!",
     "Saath-saath chalna hai toh baraat nikaalo!|साथ-साथ चलना है तो बारात निकालो!",
     "Ghar mein bataye ho ki race mein aaye ho?|घर में बताए हो कि रेस में आए हो?",
-    "Itna side mein kaahe chal rahe ho, photo khichwaana hai?|इतना साइड में काहे चल रहे हो, फ़ोटो खिंचवाना है?"
+    "Itna side mein kaahe chal rahe ho, photo khichwaana hai?|इतना साइड में काहे चल रहे हो, फ़ोटो खिंचवाना है?",
+    "Kahan ghar he re tor? Bariatu ki Booty?|कहाँ घर हे रे तोर? बरियातू की बूटी?"
    ]
   },
   "encouragement": {
@@ -455,19 +474,23 @@
     "Bas do gaadi aage hai, {name}!|बस दो गाड़ी आगे है, {name}!",
     "Himmat mat haaro bhai, gas do!|हिम्मत मत हारो भाई, गैस दो!",
     "Arey waah, ladka mein dum hai!|अरे वाह, लड़का में दम है!",
-    "Aise hi, aise hi! Pakad lo!|ऐसे ही, ऐसे ही! पकड़ लो!"
+    "Aise hi, aise hi! Pakad lo!|ऐसे ही, ऐसे ही! पकड़ लो!",
+    "Daud re babu, daud!|दौड़ रे बाबू, दौड़!",
+    "Arey waah re chhauwa! Jhaar ke chalao!|अरे वाह रे छउवा! झार के चलाओ!"
    ],
    "start": [
     "Chalo jee, dekhte hain kaun kitna paani mein hai!|चलो जी, देखते हैं कौन कितना पानी में है!",
     "Self maaro, nikalte hain!|सेल्फ़ मारो, निकलते हैं!",
     "Haarne wala chaai pilaega!|हारने वाला चाय पिलाएगा!",
-    "Johar bhai log, peeche milte hain!|जोहार भाई लोग, पीछे मिलते हैं!"
+    "Johar bhai log, peeche milte hain!|जोहार भाई लोग, पीछे मिलते हैं!",
+    "Johar Ranchi! Chalo re, khel suru!|जोहार राँची! चलो रे, खेल सुरू!"
    ],
    "near": [
     "Bas thoda aur, kheench ke!|बस थोड़ा और, खींच के!",
     "Finish dikh raha hai, ab mat girna!|फ़िनिश दिख रहा है, अब मत गिरना!",
     "Aakhri mod hai, jaan laga do!|आख़िरी मोड़ है, जान लगा दो!",
-    "Ab brake chhoona bhi mat!|अब ब्रेक छूना भी मत!"
+    "Ab brake chhoona bhi mat!|अब ब्रेक छूना भी मत!",
+    "Bas tanik aur babu, jor lagao!|बस तनिक और बाबू, जोर लगाओ!"
    ]
   },
   "durga_puja": {
@@ -532,12 +555,14 @@
     "Hoshiyaar nahi banega betta!|होशियार नहीं बनेगा बेट्टा!",
     "Le, prasad!|ले, प्रसाद!",
     "Mohalla hamra, rule hamra!|मोहल्ला हमरा, रूल हमरा!",
-    "Zyada chaapo mat, samjhe?|ज़्यादा चापो मत, समझे?"
+    "Zyada chaapo mat, samjhe?|ज़्यादा चापो मत, समझे?",
+    "Samjhe babu? Ee Ranchi he!|समझे बाबू? ई राँची हे!"
    ],
    "pass": [
     "Satle ta gelle betta!|सटले त गेल्ले बेट्टा!",
     "Hat re, bhaiya aa rahe hain!|हट रे, भैया आ रहे हैं!",
-    "Side ho jaa, izzat se bol rahe hain!|साइड हो जा, इज़्ज़त से बोल रहे हैं!"
+    "Side ho jaa, izzat se bol rahe hain!|साइड हो जा, इज़्ज़त से बोल रहे हैं!",
+    "Hat re chhauwa, ab hamar baari!|हट रे छउवा, अब हमर बारी!"
    ],
    "passed": [
     "Ruk tora! Naam likh liye hain!|रुक तोरा! नाम लिख लिए हैं!",
@@ -547,7 +572,8 @@
     "Agar sata na be, maar ho jaega!|अगर सटा ना बे, मार हो जाएगा!",
     "Chacha ka road hai be?|चाचा का रोड है बे?",
     "Haath utha diya? Ab dekh!|हाथ उठा दिया? अब देख!",
-    "Ee toh khujli hua bas!|ई तो खुजली हुआ बस!"
+    "Ee toh khujli hua bas!|ई तो खुजली हुआ बस!",
+    "Kaahe maarat his re?|काहे मारत हिस रे?"
    ],
    "fall": [
     "Chowk pe milna, chowk pe!|चौक पे मिलना, चौक पे!"
@@ -769,7 +795,8 @@
    ],
    "pass": [
     "Hat na re, jaane de!|हट ना रे, जाने दे!",
-    "Phurrr! Nikal gaye hum!|फुर्र! निकल गए हम!"
+    "Phurrr! Nikal gaye hum!|फुर्र! निकल गए हम!",
+    "Chhauwa bolat his? Dekh, nikal gaye!|छउवा बोलत हिस? देख, निकल गए!"
    ],
    "passed": [
     "Arey arey arey! Kahan se nikla re?|अरे अरे अरे! कहाँ से निकला रे?",
@@ -777,7 +804,8 @@
    ],
    "ouch": [
     "Baap re baap! Maar diya re!|बाप रे बाप! मार दिया रे!",
-    "Bhaiya ko bulate hain, ruk!|भैया को बुलाते हैं, रुक!"
+    "Bhaiya ko bulate hain, ruk!|भैया को बुलाते हैं, रुक!",
+    "Dada re dada! Bahut jor se laagal!|दादा रे दादा! बहुत जोर से लागल!"
    ],
    "fall": [
     "Chappal kahan gaya hamra?|चप्पल कहाँ गया हमरा?"

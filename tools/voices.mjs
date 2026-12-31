@@ -1,5 +1,5 @@
-// Prints every dialogue line as CSV so it can be recorded. Save clips, list them in site/voices/manifest.json as
-// { "line-id": "file.mp3" }, then set VOICE_PACK in site/js/dialogue.js to './voices/manifest.json'.
+// Prints every dialogue line as CSV. The spoken clips are made by art/voice_build.py; to use your own recording, save it as
+// clips/<line-id>.<voice>.mp3 (voice: player, local, boast ...) and run art/voice_build.py again: it keeps clips that exist and packs them all.
 import { readFileSync } from 'node:fs';
 const d = JSON.parse(readFileSync(new URL('../site/data/dialogue.json', import.meta.url), 'utf8')), slug = t => t.split('|')[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), q = s => `"${String(s).replace(/"/g, '""')}"`, out = [];
 const add = (cat, who, ev, a) => a.forEach(t => { const [ro, hi] = t.split('|'); out.push([slug(t), cat, who, ev, ro, hi]); });

@@ -1,8 +1,7 @@
 // DialogueEngine: who says what, and when. The lines themselves live in data/dialogue.json.
 // Every line is tied to a real event in the race; the engine keeps them apart, varied and in character.
 import { rng } from './config.js';
-// Put a manifest path here to use recorded voices, e.g. './voices/manifest.json' (see tools/voices.mjs).
-export const VOICE_PACK = null;
+import { raw } from './assets.js';
 export let CAST = {}, LINES = {}, RULE = {}, LOCAL = [], PUJA_LOCAL = [];
 export function useLibrary(d) { CAST = d.voices; RULE = d.rules; LINES = { ...d.riders }; for (const c of Object.values(d.categories)) Object.assign(LINES, c); LOCAL = d.location_commentary; PUJA_LOCAL = d.location_commentary_puja; }
 // the JSON file, or the copy baked into the offline build, or the generated module if the host will not serve JSON
@@ -26,7 +25,7 @@ export class DialogueEngine {
     const g = this.g; if (!g || g.state === 'menu') return false; const [ch, cd, pri] = RULE[opt.rule || ev]; const cast = typeof who === 'string' ? (/^Traffic/.test(who) ? 'police' : 'street') : who === g.player ? 'player' : who.police ? 'police' : who.type || 'local'; let pool = opt.lines || (LINES[cast] && !Array.isArray(LINES[cast]) && LINES[cast][ev]) || LINES[ev]; if (!pool) return false;
     const key = opt.rule || ev; if (!opt.force && (this.t < (this.last[key] ?? -99) + cd || this.t < this.until && pri <= this.pri || this.r() > ch)) return false; if (typeof who === 'object' && who !== g.player && Math.abs(who.s - g.player.s) > 60 && !opt.far) return false;
     const line = this.pick(pool), [ro, hi] = line.split('|').map(s => s.replaceAll('{name}', g.prog.d.name)); this.last[key] = this.t; const dur = Math.max(1.7, .9 + ro.length * .055); this.until = this.t + dur + (pri > 2 ? .5 : 1.1); this.pri = pri; const name = typeof who === 'string' ? who : who === g.player ? g.prog.d.name : who.name; this.log.push({ t: +this.t.toFixed(2), s: Math.round(g.player.s), ev: key, cast, who: name, ro, k: opt.k });
-    if (this.set.subs !== false) this.ui.subtitle({ name, text: this.set.script === 'hi' ? hi : ro, col: CAST[cast].col, dur }); this.voice.speak(hi, slug(line), { ...CAST[cast], pitch: CAST[cast].pitch * (who.voice || 1), her: who.her, vol: cast === 'street' && pri === 0 ? .55 : 1 }); return true;
+    if (this.set.subs !== false) this.ui.subtitle({ name, text: this.set.script === 'hi' ? hi : ro, col: CAST[cast].col, dur }); this.voice.speak(hi, slug(line), { ...CAST[cast], cast: ev === 'ped' ? 'her' : cast, own: cast !== 'player', pitch: CAST[cast].pitch * (who.voice || 1), her: who.her, vol: cast === 'street' && pri === 0 ? .55 : 1 }); return true;
   }
   update(dt) {
     const g = this.g; if (!g || !g.player) return; this.t += dt; const P = g.player, t = g.track; if (g.state !== 'race') return; for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; if (this.t < q.at) continue; this.queue.splice(i, 1); q.ev === 'retort' ? this.retort(q.who) : this.say(q.ev, q.who, q.opt); }
@@ -41,16 +40,23 @@ export class DialogueEngine {
   }
   near(d = 30, chance = 1) { const g = this.g, P = g.player; if (this.r() > chance) return null; let b = null; for (const o of g.bikers) if (o !== P && o.riding && !o.police && !(o.remote && !o.ai) && Math.abs(o.s - P.s) < d) { d = Math.abs(o.s - P.s); b = o; } return b; }
 }
-// Recorded clips if a pack is installed, otherwise the device's own Hindi voice, otherwise subtitles alone. Never an English voice reading Hindi.
+// Recorded clips, one voice for each kind of rider: site/assets/voices.bin, made by art/voice_build.py. A line without a clip is shown as a subtitle only.
+// If the clips cannot be loaded at all, the device's own Hindi voice may speak instead, but only when somebody turns it on.
+const NEXT = { college: ['boast', 'local'], exp: ['local', 'street'], menace: ['boast', 'local'], bunty: ['local', 'boast'], pintu: ['boast', 'local'], rocky: ['boast', 'local'], chhotu: ['player', 'boast'], monty: ['boast', 'local'], police: ['street', 'local'], street: ['local', 'player'], her: ['street'], player: ['local', 'boast'], local: ['boast', 'player'], boast: ['local', 'player'] };
+const TONE = { college: 1.05, exp: .91, menace: 1.02, bunty: .95, pintu: 1.05, rocky: .99, chhotu: 1.12, monty: 1.04, police: .92 }; // a borrowed clip is moved towards the rider's own pitch
 class Voice {
-  constructor(audio, set) { this.a = audio; this.set = set; this.sy = globalThis.speechSynthesis; this.list = []; this.buf = {}; const f = () => { this.list = (this.sy?.getVoices() || []).filter(v => /^hi([-_]|$)/i.test(v.lang)); }; if (this.sy) { f(); this.sy.addEventListener?.('voiceschanged', f); } if (VOICE_PACK) fetch(VOICE_PACK).then(r => r.json()).then(m => { this.pack = m; }).catch(() => {}); }
-  get natural() { return this.list.find(v => /natural|neural|online|google|siri|enhanced|premium/i.test(v.name)); }
-  get ok() { return !!(this.pack || this.list.length); }
-  // off until chosen, unless a natural-sounding Hindi voice (or a pack) is present
-  get on() { return this.ok && (this.set.voice ?? !!(this.pack || this.natural)); }
-  stop() { try { this.sy?.cancel(); } catch {} }
+  constructor(audio, set) { this.a = audio; this.set = set; this.sy = globalThis.speechSynthesis; this.list = []; this.buf = new Map(); const f = () => { this.list = (this.sy?.getVoices() || []).filter(v => /^hi([-_]|$)/i.test(v.lang)); }; if (this.sy) { f(); this.sy.addEventListener?.('voiceschanged', f); } this.load(); }
+  async load() { try { const b = await raw('voices.bin'), n = new DataView(b).getUint32(0, true); this.at = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); this.b = b; this.o = 4 + n; this.pack = true; } catch { this.failed = true; } }
+  get ok() { return !!(this.pack || !this.failed || this.list.length); }
+  get on() { return this.ok && (this.set.voice ?? !this.failed); }
+  stop() { try { this.sy?.cancel(); } catch {} const s = this.now; this.now = null; if (s) try { s.g.gain.setTargetAtTime(0, this.a.c.currentTime, .03); s.s.stop(this.a.c.currentTime + .15); } catch {} }
   async speak(hi, id, o) {
-    if (!this.on || !this.set.sfx) return; if (this.pack?.[id] && this.a.c) { try { const c = this.a.c, b = this.buf[id] || (this.buf[id] = await fetch(new URL(this.pack[id], new URL(VOICE_PACK, location.href))).then(r => r.arrayBuffer()).then(x => c.decodeAudioData(x))), s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = o.vol; s.connect(g).connect(this.a.out); s.start(); return; } catch {} }
-    if (!this.list.length) return; const u = new SpeechSynthesisUtterance(hi), her = this.list.find(v => /female|swara|lekha|kalpana|ananya|aditi/i.test(v.name)), him = this.list.find(v => /(^|[^e])male|madhur|hemant|rishi|prabhat/i.test(v.name)); u.voice = (o.her ? her : him) || this.natural || this.list[0]; u.lang = u.voice.lang; u.pitch = Math.max(.5, Math.min(1.6, o.pitch)); u.rate = o.rate; u.volume = o.vol; this.stop(); this.sy.speak(u);
+    if (!this.on || !this.set.sfx) return;
+    if (this.pack) {
+      const c = this.a.c, k = [o.cast, ...NEXT[o.cast] || [], 'player', 'local', 'street'].find(x => this.at[id + '.' + x]); if (!c || c.state !== 'running' || !k) return; const key = id + '.' + k, my = this.turn = {}, t = c.currentTime;
+      let b = this.buf.get(key); if (!b) try { const [p, n] = this.at[key], d = this.b.slice(this.o + p, this.o + p + n); b = await new Promise((ok, no) => { const q = c.decodeAudioData(d, ok, no); q?.catch?.(no); }); this.buf.set(key, b); if (this.buf.size > 60) this.buf.delete(this.buf.keys().next().value); } catch { return; }
+      if (my !== this.turn || this.a.c !== c || c.currentTime - t > 1.6) return; this.stop(); const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = (k === o.cast ? 1 : TONE[o.cast] || 1) * (o.own ? .97 + .06 * Math.random() : 1); g.gain.value = 1.15 * o.vol; s.connect(g).connect(this.a.out); s.start(); this.a.talk(b.duration / s.playbackRate.value); this.now = { s, g }; s.onended = () => { if (this.now?.s === s) this.now = null; }; return;
+    }
+    if (!this.failed || !this.list.length) return; const u = new SpeechSynthesisUtterance(hi), her = this.list.find(v => /female|swara|lekha|kalpana|ananya|aditi/i.test(v.name)), him = this.list.find(v => /(^|[^e])male|madhur|hemant|rishi|prabhat/i.test(v.name)); u.voice = (o.her ? her : him) || this.list[0]; u.lang = u.voice.lang; u.pitch = Math.max(.5, Math.min(1.6, o.pitch)); u.rate = o.rate; u.volume = o.vol; this.stop(); this.sy.speak(u);
   }
 }

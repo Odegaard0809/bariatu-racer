@@ -88,7 +88,7 @@ Version 6.0.0 replaced nearly every model and surface. See `GRAPHICS_REPORT.md` 
 ## Geography
 
 - Roads, junction positions, side roads, building outlines, land use and water come from OpenStreetMap (© OpenStreetMap contributors, ODbL). They were read off z13 to z17 map sheets because the live Overpass servers refused or were too busy. The scripts are in `tools/geo`; the source map sheets are not included, so rerunning them needs new captures or an Overpass export.
-- Ground height comes from SRTM-derived terrain tiles at true scale: a 20 m grid over the Bariatu, Chiraundi and Tagore hills, 60 m over the city, 90 m beyond. `geo/relief.py` builds the finer grids. Bare rock and woods come from OpenStreetMap.
+- Ground height comes from SRTM-derived terrain tiles at true scale: a 20 m grid over the Bariatu, Chiraundi and Tagore hills, 60 m over the city, 90 m beyond. `tools/geo/relief.py` builds the finer grids. Bare rock and woods come from OpenStreetMap.
 - On Bariatu Road the hills are on the right from Booty More to Karamtoli and on the left in the reverse race. `World.summits()` finds every summit a rider can see and keeps unmapped plots in front of it low.
 - Every route is true to scale. `MAP_VALIDATION.md` lists each landmark and junction with its real position, in-game position and error, and what is not exact. The same report opens in the game under Settings. Regenerate it with `python3 tools/report.py` while the site is served on port 8123 (needs Playwright).
 
@@ -123,8 +123,9 @@ About 170 m before the thela two round buttons appear beside the other controls:
 
 - Every line, character voice, cooldown and location comment is in `site/data/dialogue.json`, grouped by category. Edit that file; no code changes are needed. Each line has a Hinglish and a Devanagari version, and `{name}` becomes the player's name.
 - After editing, run `node tools/bundle.mjs`. It refreshes the offline file and `dialogue-data.js`, the copy used if a host will not serve JSON.
-- Voices use the device's own Hindi voice when there is one. Without one the game shows subtitles only; it never reads Hindi in an English voice.
-- To use recorded voices: `node tools/voices.mjs > VOICE_LINES.csv` lists all 426 lines with ids. Put the clips in `site/voices`, add `manifest.json` mapping id to file name, and set `VOICE_PACK` in `dialogue.js`.
+- The lines are spoken by recorded clips in `site/assets/voices.bin`, one voice for each kind of rider. They were made with the open Kokoro speech model (`art/voice_build.py`, inside `art/art-sources.zip`). A line without a clip is shown as a subtitle only, so after adding a line, run that script to give it a voice.
+- To use your own recordings, save them as `art/clips/<line-id>.<voice>.mp3` and run the script: it keeps clips that exist and packs them all. `node tools/voices.mjs > VOICE_LINES.csv` lists every line with its id.
+- On phones sound starts with the first touch and is checked again on every touch (`watch()` in `audio.js`).
 
 ## Before publishing publicly
 
