@@ -76,7 +76,11 @@ Hockey stick 26 damage every 1.2 s, cricket bat 40 every 1.8 s with a longer rea
 
 ## Graphics
 
+Version 6.0.0 replaced nearly every model and surface. See `GRAPHICS_REPORT.md` for scores, tests and limits, and `ASSETS.md` for the source of every asset. The scripts that build the assets are in `art/art-sources.zip`; the game does not need them.
+
 - Presets are in `GFX` in `game.js`: low, medium, high, ultra. Auto picks low on touch devices, high on a dedicated or Apple graphics chip, medium otherwise. Shadow quality, render resolution and post-processing can be set separately under Settings.
+- Times and weather are the `TIMES` table in `light.js`: morning, afternoon, golden hour, sunset, night, overcast, rain, after rain. `wet` (0 to 1) drives road wetness, spray and reflections; `lit` drives street lamps and headlights.
+- High and Ultra only: screen-space reflections (`ssr`, runs only when the road is wet or water is in view) and the second, far shadow cascade (`csm`). Low and Medium keep the new light, materials and wet roads, with sky reflections only.
 - With automatic resolution the game lowers its render scale by itself when frames take longer than 25 ms.
 - The street is built in 60 m blocks ahead of the rider and freed behind.
 - Times of day and weather are in `TIMES` in `light.js`. Every route can be raced in reverse from the route screen; `reversed()` in `routes.js` derives it.
@@ -84,7 +88,7 @@ Hockey stick 26 damage every 1.2 s, cricket bat 40 every 1.8 s with a longer rea
 ## Geography
 
 - Roads, junction positions, side roads, building outlines, land use and water come from OpenStreetMap (© OpenStreetMap contributors, ODbL). They were read off z13 to z17 map sheets because the live Overpass servers refused or were too busy. The scripts are in `tools/geo`; the source map sheets are not included, so rerunning them needs new captures or an Overpass export.
-- Ground height comes from SRTM-derived terrain tiles at true scale: a 20 m grid over the Bariatu, Chiraundi and Tagore hills, 60 m over the city, 90 m beyond. `tools/geo/relief.py` builds the finer grids. Bare rock and woods come from OpenStreetMap.
+- Ground height comes from SRTM-derived terrain tiles at true scale: a 20 m grid over the Bariatu, Chiraundi and Tagore hills, 60 m over the city, 90 m beyond. `geo/relief.py` builds the finer grids. Bare rock and woods come from OpenStreetMap.
 - On Bariatu Road the hills are on the right from Booty More to Karamtoli and on the left in the reverse race. `World.summits()` finds every summit a rider can see and keeps unmapped plots in front of it low.
 - Every route is true to scale. `MAP_VALIDATION.md` lists each landmark and junction with its real position, in-game position and error, and what is not exact. The same report opens in the game under Settings. Regenerate it with `python3 tools/report.py` while the site is served on port 8123 (needs Playwright).
 
@@ -96,6 +100,8 @@ Hockey stick 26 damage every 1.2 s, cricket bat 40 every 1.8 s with a longer rea
 - Not surveyed: the exact pandal plot, the side of the road it stands on, and the spot where the lights begin. They are placed just before Kokar Chowk, on the left, and 720 m before the chowk.
 
 ## Panipuri thela
+
+About 170 m before the thela two round buttons appear beside the other controls: **Stop & eat** (E) and **Skip** (Q). After a yes the bike brakes and pulls in by itself; **Cancel** works until it has stopped.
 
 - Code: `panipuri.js`. Numbers: `PANIPURI` in `tuning.js` (cost, speed limit, boost sizes, 30 s duration).
 - Placed by latitude and longitude in the `bariatu` route (`thela.ll`), about 120 m from Bariatu's published map position, on the nearest free stretch of the left kerb. The stall itself is made up. When the route is raced in reverse it stays on the rider's left.
