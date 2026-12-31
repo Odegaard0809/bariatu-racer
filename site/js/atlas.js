@@ -1,18 +1,21 @@
 // One canvas atlas holds every sign, shopfront, window and livery, so a whole street block draws in one call.
 import * as THREE from 'three';
 import { rng } from './config.js';
-const S = 2048, F = '"Baloo 2","Mukta","Noto Sans Devanagari","Nirmala UI",sans-serif';
+import { art } from './archkit.js';
+import { vehArt } from './vehart.js';
+import { paintSign, paintBoard, paintPoster, MORE, MURALS, paintMural, WALLADS, paintWallAd } from './archsigns.js';
+const S = 2048, SH = 2432, F = '"Baloo 2","Mukta","Noto Sans Devanagari","Nirmala UI",sans-serif';
 export const UV = {};          // name -> [u0,v0,u1,v1]
 export const GROUPS = {};      // group -> [names]
-let cv, g, ge, K = 2, X = 4, Y = 4, H = 0;
+let cv, g, ge, K = 2; const top = new Int16Array(S / 8);
 // mask channels: R self-lit sign, G glass, B window with a light on behind it
 function add(group, name, w, h, draw, glow = 0) {
-  if (X + w + 4 > S) { X = 4; Y += H + 6; H = 0; }
-  const x = X, y = Y; X += w + 6; H = Math.max(H, h);
-  if (y + h > S) console.warn('atlas full at', name);
+  // lowest free place along a skyline of 8-unit columns
+  const k = Math.ceil((w + 8) / 8), n = top.length; let x = 0, y = 1e9; for (let i = 0; i + k <= n; i++) { let m = 0; for (let j = i; j < i + k && m < y; j++) if (top[j] > m) m = top[j]; if (m < y) { y = m; x = i; } } top.fill(y + h + 7, x, x + k); x = x * 8 + 3; y += 3;
+  if (y + h + 3 > SH) console.warn('atlas full at', name);
   ge.save(); ge.translate(x, y); ge.beginPath(); ge.rect(-2, -2, w + 4, h + 4); ge.clip(); if (glow) { ge.fillStyle = `rgb(${Math.round(glow * 255)},0,0)`; ge.fillRect(-2, -2, w + 4, h + 4); }
   g.save(); g.translate(x, y); g.beginPath(); g.rect(-2, -2, w + 4, h + 4); g.clip(); draw(g, w, h); g.restore(); ge.restore();
-  UV[name] = [(x + .5) / S, 1 - (y + h - .5) / S, (x + w - .5) / S, 1 - (y + .5) / S];
+  UV[name] = [(x + .5) / S, 1 - (y + h - .5) / SH, (x + w - .5) / S, 1 - (y + .5) / SH];
   if (group) (GROUPS[group] || (GROUPS[group] = [])).push(name);
 }
 const mask = (x, y, w, h, gl, lit = 0) => { ge.fillStyle = `rgb(0,${Math.round(gl * 255)},${Math.round(lit * 255)})`; ge.fillRect(x, y, w, h); };
@@ -49,10 +52,10 @@ const BOARDS = [
 const POSTERS = [['किराये के लिए खाली', 'TO-LET', '#fff', '#c8181e'], ['पढ़ाई में कमज़ोर?', 'होम ट्यूशन', '#ffe14a', '#17408b'], ['कम्प्यूटर कोर्स', 'DCA · Tally', '#1256b8', '#fff'], ['करम पर्व', 'महोत्सव', '#0f6b3a', '#ffe14a'], ['हॉकी टूर्नामेंट', 'मोराबादी', '#f26a1b', '#fff'], ['यहाँ पोस्टर', 'न चिपकाएँ', '#eee', '#222'], ['नागपुरी फ़िल्म', 'गाँव कर छोरा', '#7a1257', '#ffd54a'], ['फुचका उत्सव', 'आइए खाइए', '#d13b0f', '#fff']];
 export function buildAtlas(track, res = 2) {
   K = res;
-  X = 4; Y = 4; H = 0; for (const k in UV) delete UV[k]; for (const k in GROUPS) delete GROUPS[k];
-  cv = document.createElement('canvas'); cv.width = cv.height = S * K; g = cv.getContext('2d'); g.scale(K, K);
-  const ec = document.createElement('canvas'); ec.width = ec.height = S * K / 2; ge = ec.getContext('2d'); ge.scale(K / 2, K / 2); ge.fillStyle = '#000'; ge.fillRect(0, 0, S, S);
-  g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
+  top.fill(0); for (const k in UV) delete UV[k]; for (const k in GROUPS) delete GROUPS[k];
+  cv = document.createElement('canvas'); cv.width = S * K; cv.height = SH * K; g = cv.getContext('2d'); g.scale(K, K);
+  const ec = document.createElement('canvas'); ec.width = S * K / 2; ec.height = SH * K / 2; ge = ec.getContext('2d'); ge.scale(K / 2, K / 2); ge.fillStyle = '#000'; ge.fillRect(0, 0, S, SH);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, S, SH);
   const r = rng(5);
   add(null, 'white', 24, 24, (c, w, h) => fill(c, '#fff', w, h));
   for (const [n, c1, gl] of [['lampW', '#fffbe0', 1], ['lampR', '#ff2a1c', 1], ['lampY', '#ffb020', 1], ['lampG', '#2bff7a', 1]]) add(null, n, 24, 24, (c, w, h) => fill(c, c1, w, h), gl);
@@ -62,38 +65,37 @@ export function buildAtlas(track, res = 2) {
   add(null, 'rail', 128, 64, (c, w, h) => { fill(c, '#6d665c', w, h); for (let i = 0; i < 128; i += 12) { c.fillStyle = '#2a2622'; c.fillRect(i, 9, 8.5, 48); c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(i + 8.5, 9, 1, 48); } c.fillStyle = '#8f887c'; c.fillRect(0, 2, 128, 5); });
   add(null, 'grille', 64, 64, (c, w, h) => { fill(c, '#1a1c1e', w, h); c.fillStyle = '#5a5f64'; for (let i = 0; i < 64; i += 8) c.fillRect(0, i, 64, 2.4); });
   add(null, 'glass', 64, 64, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5b6f79'); gr.addColorStop(.5, '#2b3a42'); gr.addColorStop(1, '#171f24'); c.fillStyle = gr; c.fillRect(-2, -2, 70, 70); mask(-2, -2, 70, 70, 1); });
-  // One bay of wall, 128 units square. The wall itself is left white so vertex colour paints it; glass, lit rooms and dirt go in the art.
-  const pane = (c, x, y, w, h, o = {}) => {
-    const lit = r() < .42 ? r.r(.35, 1) : 0; c.fillStyle = 'rgba(40,32,24,.35)'; c.fillRect(x - 5, y - 5, w + 10, h + 12); c.fillStyle = o.fr || '#6d665c'; c.fillRect(x - 3, y - 3, w + 6, h + 6); const gr = c.createLinearGradient(x, y, x + w * .3, y + h); gr.addColorStop(0, '#6f838c'); gr.addColorStop(.35, '#35444c'); gr.addColorStop(1, '#141b1f'); c.fillStyle = gr; c.fillRect(x, y, w, h); mask(x, y, w, h, 1, lit);
-    if (r() < .55) { const col = r.pick(['#b9a98c', '#8c5a4a', '#6d7d8c', '#a8a08c', '#7a6a4a']), k = r.r(.25, .55); c.fillStyle = col; c.globalAlpha = .8; c.fillRect(x, y, w * k, h); c.globalAlpha = 1; c.fillStyle = 'rgba(0,0,0,.22)'; for (let i = 0; i < w * k; i += 4) c.fillRect(x + i, y, 1.6, h); mask(x, y, w * k, h, .3, lit * .6); }
-    c.strokeStyle = o.fr2 || '#a9a498'; c.lineWidth = 2.4; const n = o.n || Math.max(1, Math.round(w / 24)); c.beginPath(); for (let i = 1; i < n; i++) { c.moveTo(x + w * i / n, y); c.lineTo(x + w * i / n, y + h); } if (o.vent !== 0) { c.moveTo(x, y + h * .26); c.lineTo(x + w, y + h * .26); } c.stroke();
-    if (o.grill !== 0) { c.strokeStyle = 'rgba(28,24,20,.75)'; c.lineWidth = 1.1; c.beginPath(); for (let i = x + 4; i < x + w; i += 6) { c.moveTo(i, y); c.lineTo(i, y + h); } for (const q of [.14, .5, .86]) { c.moveTo(x, y + h * q); c.lineTo(x + w, y + h * q); } c.stroke(); }
-    const sh = c.createLinearGradient(0, y, 0, y + h * .35); sh.addColorStop(0, 'rgba(0,0,0,.6)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = sh; c.fillRect(x, y, w, h * .35);
-    c.fillStyle = '#cfc8ba'; c.fillRect(x - 7, y + h + 3, w + 14, 4); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(x - 7, y + h + 7, w + 14, 2); for (let i = 0; i < 5; i++) { c.fillStyle = `rgba(66,52,38,${r.r(.05, .16)})`; c.fillRect(x + r.r(-6, w), y + h + 9, r.r(1.5, 5), r.r(8, 128 - y - h - 9)); }
+  // Rendered facade parts (art/build_sprites.py): colour and night mask come from the two sheets that archkit.js has loaded
+  // rust on a shutter: thin brown runs that start at the edges and between the slats, in place of round orange spots
+  const worn = (x, y, w, h) => {
+    const t = document.createElement('canvas'); t.width = w * 2; t.height = h * 2; const k = t.getContext('2d', { willReadFrequently: true }); k.drawImage(art.img, x * 2, y * 2, w * 2, h * 2, 0, 0, w * 2, h * 2); const W = w * 2, H = h * 2, im = k.getImageData(0, 0, W, H), d = im.data, run = new Float32Array(W), col = new Float32Array(W); let s = 7; const rn = () => (s = s * 16807 % 2147483647) / 2147483647;
+    for (let i = 0, v = 0; i < W; i++) { if (rn() < .22) v = rn(); col[i] = v; }
+    for (let j = 0; j < H; j++) {
+      const o = j * W * 4; let a = 0, b = 0, c = 0, n = .001; const q = new Float32Array(W);
+      for (let i = 0; i < W; i++) { const p = o + i * 4, m = Math.max(d[p], 1), u = Math.min(1, Math.max(0, ((d[p] - d[p + 2]) / m - .30) * 5)); q[i] = u; if (u < .1) { a += d[p]; b += d[p + 1]; c += d[p + 2]; n++; } }
+      if (n < W * .06) { a = b = c = 0; for (let i = 0; i < W; i++) { const p = o + i * 4, l = (d[p] + d[p + 1] + d[p + 2]) / 3; a += l; b += l; c += l; } n = W; } a /= n; b /= n; c /= n;
+      for (let i = 0; i < W; i++) { const p = o + i * 4, e = Math.min(1, Math.exp(-Math.min(i, W - 1 - i) / (W * .05)) + Math.exp(-(H - 1 - j) / (H * .10)) + .5 * Math.exp(-j / (H * .05))); run[i] = Math.max(run[i] * .985, q[i] * (.25 + .75 * col[i])); const z = Math.min(.85, (.12 + e) * run[i] * (.4 + .6 * col[i]) + e * col[i] * .35), l = (a + b + c) / 3, g = .95 + .1 * rn();
+        for (const [f, m, r] of [[0, a, .78], [1, b, .50], [2, c, .36]]) { const base = q[i] * m + (1 - q[i]) * d[p + f]; d[p + f] = (base * (1 - z) + l * r * z) * g; } }
+    }
+    k.putImageData(im, 0, 0); return t;
   };
-  const door = (c, x, y, w, h) => { c.fillStyle = '#3b2c20'; c.fillRect(x - 3, y - 3, w + 6, h + 4); c.fillStyle = r.pick(['#6b4a30', '#59422f', '#4a5a52']); c.fillRect(x, y, w, h); c.fillStyle = 'rgba(0,0,0,.28)'; for (const q of [.08, .54]) { c.fillRect(x + 4, y + h * q, w / 2 - 6, h * .38); c.fillRect(x + w / 2 + 2, y + h * q, w / 2 - 6, h * .38); } c.fillStyle = '#c9b26a'; c.fillRect(x + w / 2 + 2, y + h * .5, 2, 5); };
-  const bays = [
-    c => pane(c, 26, 32, 76, 56), c => { pane(c, 13, 30, 42, 60, { n: 2 }); pane(c, 73, 30, 42, 60, { n: 2 }); }, c => { door(c, 20, 26, 36, 100); pane(c, 74, 34, 40, 46, { n: 2 }); }, c => pane(c, 8, 26, 112, 58, { grill: 0, n: 5, fr2: '#cfd2d2' }),
-    c => { pane(c, 24, 34, 58, 54); c.fillStyle = '#d9d6cc'; c.fillRect(88, 74, 36, 24); c.fillStyle = '#8f8d86'; for (let i = 0; i < 6; i++) c.fillRect(91, 78 + i * 3, 18, 1.4); c.fillStyle = '#55544f'; c.beginPath(); c.arc(114, 86, 8, 0, 7); c.fill(); c.fillStyle = 'rgba(60,46,34,.3)'; c.fillRect(92, 98, 4, 30); }, c => { pane(c, 40, 30, 48, 60, { n: 2 }); c.fillStyle = 'rgba(70,58,46,.5)'; c.fillRect(112, -2, 5, 134); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(112, -2, 1.5, 134); },
-    c => { pane(c, 16, 22, 96, 78, { grill: 0, n: 3, fr: '#8a8a86', fr2: '#d3d6d6' }); }, c => { for (let k = 0; k < 3; k++) for (let i = 0; i < 6; i++) { c.fillStyle = '#4a4038'; c.fillRect(18 + i * 16, 34 + k * 20, 10, 13); c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(18 + i * 16, 47 + k * 20, 10, 1.5); } },
-  ];
-  bays.forEach((f, i) => add('bay', 'bay' + i, 128, 128, (c, w, h) => { fill(c, '#fff', w, h); f(c); c.fillStyle = 'rgba(70,55,40,.10)'; c.fillRect(-2, 122, 134, 8); }));
-  add(null, 'curtain', 128, 128, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#5f7f8c'); gr.addColorStop(.6, '#2a424d'); gr.addColorStop(1, '#182a32'); c.fillStyle = gr; c.fillRect(-2, -2, 132, 132); mask(-2, -2, 132, 132, 1); for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { c.fillStyle = `rgba(${r() < .5 ? '190,215,225' : '10,18,22'},${r.r(.03, .16)})`; c.fillRect(a * 32, b * 32, 32, 32); mask(a * 32, b * 32, 32, 32, 1, r() < .3 ? .7 : 0); } c.strokeStyle = '#9ba3a6'; c.lineWidth = 2.6; for (let i = 0; i <= 128; i += 32) { c.strokeRect(i, -4, 32, 140); c.strokeRect(-4, i, 140, 32); } });
-  // shopfronts
-  const goods = ['#a8382c', '#c99a2e', '#3a688f', '#3f7a4c', '#d6cfbe', '#6d4a7a', '#b8682e'];
-  const shop = (c, w, h, k) => {
-    fill(c, '#1d1813', w, h); const dim = (x, a) => `rgba(0,0,0,${a})`;
-    if (k === 'shutter') { fill(c, r.pick(['#6c7a80', '#7d7466', '#5f7a6c']), w, h); for (let y = 0; y < h; y += 5) { c.fillStyle = 'rgba(0,0,0,.32)'; c.fillRect(0, y, w, 1.6); c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(0, y + 2, w, 1); } for (let i = 0; i < 30; i++) { c.fillStyle = `rgba(110,62,30,${r.r(.06, .3)})`; c.fillRect(r.r(0, w), r.r(h * .4, h), r.r(2, 9), r.r(3, 22)); } c.fillStyle = '#2a2622'; c.fillRect(w * .46, h - 14, 12, 6); age(c, w, h, r, 1.5); return; }
-    const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5a4a34'); gr.addColorStop(.5, '#33291d'); gr.addColorStop(1, '#17120d'); c.fillStyle = gr; c.fillRect(-2, -2, w + 4, h + 4); c.fillStyle = '#fff3cf'; c.fillRect(20, 7, 40, 2.6); c.fillRect(74, 7, 34, 2.6); mask(-2, -2, w + 4, h + 4, 0, .55); mask(20, 7, 88, 3, 0, 1);
-    if (k === 'cloth') { for (let i = 0; i < 15; i++) { const x = 5 + i * 8, q = goods[r.i(7)]; c.fillStyle = q; c.fillRect(x, 18, 7, 66); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x + 5, 18, 2, 66); c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(x + 1, 18, 1.2, 66); } for (let i = 0; i < 5; i++) for (let y = 0; y < 4; y++) { c.fillStyle = goods[r.i(7)]; c.fillRect(8 + i * 23, 90 + y * 5, 20, 4); } c.fillStyle = '#7a5b38'; c.fillRect(0, 110, w, 20); c.fillStyle = dim(0, .35); c.fillRect(0, 110, w, 3); return; }
-    if (k === 'show') { c.fillStyle = '#8b9ba0'; c.fillRect(2, 4, w - 4, h - 10); mask(2, 4, w - 4, h - 10, .75, .8); for (const [x, q] of [[26, '#9a2f2a'], [64, '#2f5068'], [101, '#c9b48a']]) { c.fillStyle = '#c7a58a'; c.beginPath(); c.arc(x, 36, 5.5, 0, 7); c.fill(); c.fillStyle = q; c.beginPath(); c.moveTo(x - 9, 46); c.lineTo(x + 9, 46); c.lineTo(x + 7, 74); c.lineTo(x + 13, 112); c.lineTo(x - 13, 112); c.lineTo(x - 7, 74); c.fill(); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x + 2, 48, 5, 62); } c.fillStyle = 'rgba(255,255,255,.16)'; c.beginPath(); c.moveTo(10, 4); c.lineTo(40, 4); c.lineTo(10, 118); c.lineTo(2, 118); c.fill(); return; }
-    for (let y = 16; y < 82; y += 13) { for (let x = 6; x < w - 10;) { const q = r.r(3.5, 8), t = r.r(7, 11); c.fillStyle = goods[r.i(7)]; c.fillRect(x, y + 11 - t, q, t); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(x + q * .7, y + 11 - t, q * .3, t); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x + 1, y + 13 - t, q * .5, 2); x += q + .8; } c.fillStyle = '#5a4128'; c.fillRect(4, y + 11, w - 8, 2); } const v = c.createLinearGradient(0, 14, 0, 90); v.addColorStop(0, 'rgba(0,0,0,.1)'); v.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = v; c.fillRect(0, 14, w, 76);
-    c.fillStyle = k === 'sweet' ? '#a9bcc2' : '#6b4b2c'; c.fillRect(2, 88, w - 4, 42); if (k === 'sweet') { mask(2, 88, w - 4, 26, .7, .9); for (let i = 0; i < 70; i++) { c.fillStyle = r.pick(['#d98a24', '#e9dcbf', '#c9a04a', '#a34d26', '#d9b36a']); c.beginPath(); c.arc(8 + i % 14 * 8.4, 95 + Math.floor(i / 14) * 5, 3, 0, 7); c.fill(); } } c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(2, 114, w - 4, 16);
-  };
-  for (const [i, k] of ['kirana', 'sweet', 'cloth', 'show', 'shutter', 'kirana', 'cloth', 'shutter'].entries()) add('shop', 'shop' + i, 128, 128, (c, w, h) => shop(c, w, h, k), 0);
-  SHOPS.forEach((s, i) => add('sign', 'sign' + i, 250, 58, (c, w, h) => { fill(c, s[2], w, h); c.strokeStyle = s[3]; c.lineWidth = 3; c.strokeRect(3, 3, w - 6, h - 6); text(c, s[0], w / 2, 24, 27, s[3], w - 18); text(c, s[1], w / 2, 46, 13, s[2] === '#ffffff' || s[2] === '#e9f5ff' ? '#333' : '#fff', w - 18); age(c, w, h, r); }, .5));
-  BOARDS.forEach((b, i) => add('board', 'board' + i, 250, 124, (c, w, h) => { fill(c, b[3], w, h); c.fillStyle = 'rgba(255,255,255,.08)'; c.beginPath(); c.arc(w * .85, h * .3, 60, 0, 7); c.fill(); if (i === 5) { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(196, 62); c.lineTo(236, 62); c.lineTo(230, 98); c.lineTo(202, 98); c.fill(); c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 4; c.beginPath(); c.moveTo(208, 52); c.quadraticCurveTo(202, 40, 210, 30); c.moveTo(224, 52); c.quadraticCurveTo(218, 40, 226, 30); c.stroke(); } text(c, b[0], i === 5 ? 98 : w / 2, 38, 38, b[4], i === 5 ? 170 : w - 16); text(c, b[1], i === 5 ? 98 : w / 2, 76, 24, b[5], i === 5 ? 176 : w - 16); if (b[2]) text(c, b[2], w / 2, 104, 15, b[5], w - 16); age(c, w, h, r); }, .5));
-  POSTERS.forEach((p, i) => add('poster', 'poster' + i, 72, 96, (c, w, h) => { fill(c, p[2], w, h); c.strokeStyle = p[3]; c.lineWidth = 2; c.strokeRect(3, 3, 66, 90); text(c, p[0], w / 2, 34, 17, p[3], 62); text(c, p[1], w / 2, 64, 17, p[3], 62); age(c, w, h, r, 2); }));
+  const spr = (n, name = n, group = null) => { const q = art.L[n]; if (!q || !art.img) return add(group, name, q?.[2] || 96, q?.[3] || 96, (c, w, h) => fill(c, /^w[A-Z]|^bay/.test(n) ? '#eee' : '#5a534a', w, h)); const [x, y, w, h] = q; add(group, name, w, h, c => { const own = /^shut/.test(n) && worn(x, y, w, h); for (const e of [3, 0]) { if (own) c.drawImage(own, -e, -e, w + e * 2, h + e * 2); else c.drawImage(art.img, x * 2, y * 2, w * 2, h * 2, -e, -e, w + e * 2, h + e * 2); ge.drawImage(art.mask, x, y, w, h, -e, -e, w + e * 2, h + e * 2); } }); };
+  for (let i = 0; i < 8; i++) spr('bay' + i, 'bay' + i, 'bay');
+  add(null, 'curtain', 128, 128, (c, w, h) => { for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { const k = r.r(.8, 1.2), v = c.createLinearGradient(a * 32, b * 32, a * 32 + 20, b * 32 + 32); v.addColorStop(0, `rgb(${62 * k | 0},${84 * k | 0},${92 * k | 0})`); v.addColorStop(.55, `rgb(${38 * k | 0},${54 * k | 0},${61 * k | 0})`); v.addColorStop(1, `rgb(${22 * k | 0},${32 * k | 0},${37 * k | 0})`); c.fillStyle = v; c.fillRect(a * 32 - 1, b * 32 - 1, 34, 34); mask(a * 32, b * 32, 32, 32, 1, r() < .35 ? r.r(.4, .9) : 0); if (r() < .3) { c.fillStyle = 'rgba(178,170,150,.32)'; const q = r.r(8, 26); c.fillRect(a * 32, b * 32, 32, q); } } c.fillStyle = '#6f7679'; for (let i = 0; i <= 4; i++) { c.fillRect(i * 32 - 1.1, -2, 2.2, 132); c.fillRect(-2, i * 32 - .8, 132, 1.6); } c.fillStyle = 'rgba(120,104,82,.14)'; c.fillRect(-2, -2, 132, 132); });
+  // composite shopfronts for stalls and distant streets: the lit room above, the counter below, or a shutter
+  const comp = (i, room, cnt) => add('shop', 'shop' + i, 128, 128, (c, w, h) => { const D = (n, x, y, W, H) => { const q = art.L[n]; if (!q || !art.img) return; c.drawImage(art.img, q[0] * 2, q[1] * 2, q[2] * 2, q[3] * 2, x, y, W, H); ge.drawImage(art.mask, q[0], q[1], q[2], q[3], x, y, W, H); }; fill(c, '#3a3026', w, h); D(room, -2, -2, w + 4, cnt ? 92 : h + 4); if (cnt) { D(cnt, -2, 84, w + 4, 46); const v = c.createLinearGradient(0, 0, 0, 90); v.addColorStop(0, 'rgba(0,0,0,.35)'); v.addColorStop(.4, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.35)'); c.fillStyle = v; c.fillRect(-2, -2, w + 4, 88); } });
+  [['room0', 'cnt1'], ['room6', 'cnt0'], ['room2', null], ['room7', null], ['shutA', null], ['room1', 'cnt2'], ['room3', 'cnt2'], ['shutB', null]].forEach((q, i) => comp(i, ...q));
+  add(null, 'acp', 64, 64, (c, w, h) => { fill(c, '#e9e9e7', w, h); for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(70,60,48,${r.r(.01, .05)})`; c.fillRect(r.r(0, w), r.r(0, h * .3), r.r(1, 3), r.r(8, h)); } c.fillStyle = 'rgba(20,20,20,.75)'; c.fillRect(-2, -2, w + 4, 2.6); c.fillRect(-2, -2, 2.6, h + 4); });
+  for (const n of ['brick', 'brickB', 'room0', 'room1', 'room2', 'room3', 'room4', 'room5']) spr(n);
+  for (const n of ['room6', 'room7', 'wTop', 'wBase', 'wOld', 'wMid', 'wTopB', 'wBaseB', 'wOldB', 'wRep', 'wBrkA', 'wBrkB', 'tinA', 'tinB', 'tiles', 'packs', 'door0', 'door1', 'door2', 'door3']) spr(n);
+  for (const n of ['shutA', 'shutB', 'shutC']) spr(n);
+  for (let i = 0; i < 12; i++) spr('win' + i); for (let i = 0; i < 4; i++) spr('wid' + i);
+  for (const n of ['cnt0', 'cnt1', 'cnt2']) spr(n); const K0 = { text, age, fill, F };
+  WALLADS.forEach((m, i) => add('wallad', 'wallad' + i, 300, 112, (c, w, h) => paintWallAd(c, w, h, m, i, r, K0)));
+  MURALS.forEach((m, i) => add('mural', 'mural' + i, 236, 72, (c, w, h) => paintMural(c, w, h, m, r, K0)));
+  [...SHOPS, ...MORE].forEach((s, i) => add('sign', 'sign' + i, 250, 58, (c, w, h) => paintSign(c, w, h, s, i, r, K0), .5));
+  BOARDS.forEach((b, i) => add('board', 'board' + i, 250, 124, (c, w, h) => paintBoard(c, w, h, b, i, r, K0), .5));
+  POSTERS.forEach((p, i) => add('poster', 'poster' + i, 72, 96, (c, w, h) => paintPoster(c, w, h, p, r, K0)));
   // route signage
   const big = (name, hi, en, bg = '#0b6b3f', fg = '#fff', w = 330, h = 66, glow = .7) => add(null, name, w, h, (c) => { fill(c, bg, w, h); c.strokeStyle = fg; c.lineWidth = 2.5; c.strokeRect(4, 4, w - 8, h - 8); if (en) { text(c, hi, w / 2, h * .36, h * .42, fg, w - 20); text(c, en, w / 2, h * .74, h * .28, fg, w - 20); } else text(c, hi, w / 2, h / 2 + 2, h * .56, fg, w - 20); }, glow);
   (track.chowks || []).forEach((c, i) => big('chowk' + i, c[1], c[2], '#10458f'));
@@ -104,14 +106,13 @@ export function buildAtlas(track, res = 2) {
   if (track.puja) Object.assign(M, { pujaWelcome: ['कोकर दुर्गा पूजा कमेटी', 'आपका हार्दिक स्वागत है · स्थापित 1967', '#a3121a', '#ffe14a'], pujaTraffic: ['लालपुर से कोकर वन-वे', 'भारी वाहनों का प्रवेश निषेध · यातायात पुलिस', '#17408b', '#fff'], pujaPark: ['पार्किंग →', 'दर्शनार्थी यहीं गाड़ी लगाएँ', '#0d5c37', '#fff'] });
   for (const k in M) big('m_' + k, ...M[k]);
   add(null, 'm_airport', 1300, 52, (c, w, h) => { fill(c, '#f3f5f7', w, h); text(c, 'बिरसा मुंडा विमानपत्तन', w * .25, 28, 46, '#174f9e', w * .46); text(c, 'BIRSA MUNDA AIRPORT', w * .75, 29, 44, '#174f9e', w * .46); }, .7);
-  for (let i = 0; i < 10; i++) add('plate', 'plate' + i, 96, 22, (c, w, h) => { fill(c, i % 3 == 2 ? '#ffd400' : '#fff', w, h); text(c, `JH01${'ABCDEFGHX'[r.i(9)]}${'KLMNPQRSTU'[r.i(10)]} ${String(1000 + r.i(8999))}`, w / 2, 12, 15, '#111', w - 4); });
+  vehArt(add, text, fill, r);
   const L = { cityBus: ['राँची सिटी बस', '#1f7bc9', '#fff'], bus2: ['कोयल ट्रेवल्स · राँची-टाटा', '#c8181e', '#ffe14a'], schoolBus: ['SCHOOL BUS  स्कूल बस', '#f6b80a', '#111'], surendra: ['SURENDRANATH', '#fbf6e6', '#12306e'], hornok: ['HORN ✽ OK ✽ PLEASE', '#b3141b', '#ffe14a'], truckHi: ['बुरी नज़र वाले तेरा मुँह काला', '#17408b', '#fff'], truckTop: ['जय जोहार', '#f2b80f', '#b3141b'], autoBk: ['माँ का आशीर्वाद', '#127a3a', '#ffe14a'], tempo: ['झारखण्ड ट्रांसपोर्ट', '#f3efe4', '#b3141b'] };
   for (const k in L) add(null, 'l_' + k, 200, 34, (c, w, h) => { fill(c, L[k][1], w, h); text(c, L[k][0], w / 2, 19, 24, L[k][2], w - 8); }, .15);
   add(null, 'truckArt', 128, 96, (c, w, h) => { fill(c, '#e2521b', w, h); c.fillStyle = '#ffd400'; c.fillRect(6, 6, 116, 84); c.fillStyle = '#17408b'; c.fillRect(12, 12, 104, 72); for (let i = 0; i < 8; i++) { c.save(); c.translate(64, 48); c.rotate(i * Math.PI / 4); c.fillStyle = i & 1 ? '#ff5fa2' : '#fff'; c.beginPath(); c.ellipse(0, -20, 8, 17, 0, 0, 7); c.fill(); c.restore(); } c.fillStyle = '#ffd400'; c.beginPath(); c.arc(64, 48, 9, 0, 7); c.fill(); for (const [x, y] of [[24, 24], [104, 24], [24, 72], [104, 72]]) { c.fillStyle = '#2bd17a'; c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill(); } }, .1);
   add(null, 'flag', 96, 64, (c, w, h) => { c.fillStyle = '#ff9933'; c.fillRect(-2, -2, 100, 24); c.fillStyle = '#fff'; c.fillRect(-2, 21, 100, 22); c.fillStyle = '#138808'; c.fillRect(-2, 42, 100, 26); c.strokeStyle = '#000080'; c.lineWidth = 1.5; c.beginPath(); c.arc(48, 32, 9, 0, 7); for (let i = 0; i < 12; i++) { c.moveTo(48, 32); c.lineTo(48 + 9 * Math.cos(i * Math.PI / 6), 32 + 9 * Math.sin(i * Math.PI / 6)); } c.stroke(); });
   add(null, 'sohrai', 256, 64, (c, w, h) => { fill(c, '#c98b52', w, h); c.strokeStyle = '#2a1a12'; c.lineWidth = 4; for (let i = 0; i < 4; i++) { const x = 34 + i * 62; c.beginPath(); c.ellipse(x, 32, 20, 11, 0, 0, 7); c.moveTo(x + 18, 26); c.lineTo(x + 28, 14); c.moveTo(x - 12, 42); c.lineTo(x - 12, 58); c.moveTo(x + 10, 42); c.lineTo(x + 10, 58); c.stroke(); c.fillStyle = '#fff3d8'; c.beginPath(); c.arc(x, 32, 5, 0, 7); c.fill(); } c.fillStyle = '#7a1f1c'; c.fillRect(-2, -2, 260, 6); c.fillRect(-2, 60, 260, 6); });
   add(null, 'jali', 64, 64, (c, w, h) => { fill(c, '#b9b0a2', w, h); c.fillStyle = '#4a4238'; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { c.beginPath(); c.arc(8 + a * 16, 8 + b * 16, 5.6, 0, 7); c.fill(); } });
-  add(null, 'brick', 128, 128, (c, w, h) => { fill(c, '#8d4a33', w, h); for (let y = 0; y < 128; y += 11) for (let x = (y / 11 & 1) * -12; x < 128; x += 24) { c.fillStyle = r.pick(['#b4573a', '#a84e35', '#bd6342', '#9c4630']); c.fillRect(x + 1, y + 1, 22, 9); } });
   const mk = (canvas, srgb) => { const t = new THREE.CanvasTexture(canvas); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
   return { map: mk(cv, true), mask: mk(ec, false), canvas: cv };
 }

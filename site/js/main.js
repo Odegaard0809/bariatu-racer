@@ -9,6 +9,8 @@ import { PlayerIdentitySystem } from './identity.js';
 import { Track } from './track.js';
 import { TITLE } from './config.js';
 import { Multiplayer } from './netui.js';
+import { PACKS, loadPack } from './assets.js';
+import { loadPeople } from './people.js';
 const $ = s => document.querySelector(s); document.title = "Bariatu Racer"; for (const [s, k] of [['.t1', 'top'], ['.t2', 'sub'], ['.t3', 'hi']]) for (const e of document.querySelectorAll(s)) e.textContent = TITLE[k];
 const prog = new Progress(), audio = new Audio(prog.d.set); let paused = false, busy = false, manual = false, still = false; const lens = {};
 const input = new Input(a => { if (busy) return; if (a === 'pause') { if (['race', 'count'].includes(game.state)) app.pause(game.net ? document.querySelector('#mquit').hidden : !paused); } else if (a !== 'enter' && !paused) game.act(a); });
@@ -25,7 +27,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms)); let last = 0;
 function loop(ts) { requestAnimationFrame(loop); if (manual) return; const dt = last ? (ts - last) / 1000 : 1 / 60; last = ts; if (paused || busy || still || !game.player || !game.fx || game.state === 'loading' || document.hidden) return; game.adapt(dt * 1000); game.frame(dt); /* adapt first: resizing empties the canvas, which would flash */ }
 async function boot() {
   try { game = new Game($('#view'), prog, audio, input); } catch (e) { $('#ltxt').textContent = 'This browser could not start WebGL. Try Chrome, Edge, Firefox or Safari with hardware graphics on.'; return; }
-  ui = new UI(game, prog, audio, app, new PlayerIdentitySystem(prog)); await loadLibrary(); game.talk = new DialogueEngine(ui, audio, prog.d.set); game.setQuality(prog.d.set); game.auto = app.auto(); try { await Promise.race([Promise.all(['700 20px "Baloo 2"', '800 20px "Baloo 2"'].flatMap(f => [document.fonts.load(f, 'राँची'), document.fonts.load(f, 'Ranchi')])), wait(4000)]); } catch {}
+  ui = new UI(game, prog, audio, app, new PlayerIdentitySystem(prog)); await Promise.all([loadLibrary(), ...PACKS.map(loadPack), loadPeople()]); game.talk = new DialogueEngine(ui, audio, prog.d.set); game.setQuality(prog.d.set); game.auto = app.auto(); try { await Promise.race([Promise.all(['700 20px "Baloo 2"', '800 20px "Baloo 2"'].flatMap(f => [document.fonts.load(f, 'राँची'), document.fonts.load(f, 'Ranchi')])), wait(4000)]); } catch {}
   new Multiplayer(app, game, ui, prog, audio); await app.menu(ui.route); { const q = new URLSearchParams(location.search).get('room'); if (!ui.id.known) { ui.mp.invite = q; ui.askName(q ? 'mp' : null); } else if (!await ui.mp.boot()) ui.menu(); } requestAnimationFrame(loop); addEventListener('visibilitychange', () => { if (document.hidden && !game.net && ['race', 'count'].includes(game.state)) app.pause(true); }); window.__rr = { game, ui, app, prog, audio, manual: v => { manual = v; } };
 }
 boot().catch(e => { console.error(e); $('#ltxt').textContent = 'Something broke while building the city: ' + e.message; });

@@ -5,21 +5,21 @@ const cc = new Map(), tmp = new THREE.Color();
 const rgb = h => { let c = cc.get(h); if (!c) { tmp.setHex(h); cc.set(h, c = [tmp.r, tmp.g, tmp.b]); } return c; };
 export const shade = (h, k) => { const f = v => Math.max(0, Math.min(255, Math.round(v * k))); return f(h >> 16) << 16 | f(h >> 8 & 255) << 8 | f(h & 255); };
 export class Builder {
-  constructor(n = 2048) { this.cap = n; this.n = 0; this.p = new Float32Array(n * 3); this.no = new Float32Array(n * 3); this.u = new Float32Array(n * 2); this.c = new Float32Array(n * 3); this.s = new Float32Array(n); this.mt = 0; this.i = []; this.at(0, 0, 0, 0); }
-  grow(k) { if (this.n + k <= this.cap) return; this.cap = Math.max(this.cap * 2, this.n + k); for (const [f, s] of [['p', 3], ['no', 3], ['u', 2], ['c', 3], ['s', 1]]) { const a = new Float32Array(this.cap * s); a.set(this[f]); this[f] = a; } }
+  constructor(n = 2048) { this.cap = n; this.n = 0; this.p = new Float32Array(n * 3); this.no = new Float32Array(n * 3); this.u = new Float32Array(n * 2); this.c = new Float32Array(n * 3); this.s = new Float32Array(n); this.w = new Float32Array(n); this.wz = 0; this.mt = 0; this.i = []; this.at(0, 0, 0, 0); }
+  grow(k) { if (this.n + k <= this.cap) return; this.cap = Math.max(this.cap * 2, this.n + k); for (const [f, s] of [['p', 3], ['no', 3], ['u', 2], ['c', 3], ['s', 1], ['w', 1]]) { const a = new Float32Array(this.cap * s); a.set(this[f]); this[f] = a; } }
   // current surface: see surface.js
   mat(m) { this.mt = m; return this; }
   at(x, y, z, r = 0, sc = 1) { this.ox = x; this.oy = y; this.oz = z; this.cs = Math.cos(r) * sc; this.sn = Math.sin(r) * sc; this.sc = sc; this.rot = r; return this; }
-  v(x, y, z, nx, ny, nz, u, w, col, k = 1) { const i = this.n++, a = i * 3, b = i * 2; this.p[a] = this.ox + x * this.cs + z * this.sn; this.p[a + 1] = this.oy + y * this.sc; this.p[a + 2] = this.oz - x * this.sn + z * this.cs; const q = 1 / this.sc; this.no[a] = (nx * this.cs + nz * this.sn) * q; this.no[a + 1] = ny; this.no[a + 2] = (-nx * this.sn + nz * this.cs) * q; this.u[b] = u; this.u[b + 1] = w; this.c[a] = col[0] * k; this.c[a + 1] = col[1] * k; this.c[a + 2] = col[2] * k; this.s[i] = this.ts ?? this.mt; return i; }
+  v(x, y, z, nx, ny, nz, u, w, col, k = 1) { const i = this.n++, a = i * 3, b = i * 2; this.p[a] = this.ox + x * this.cs + z * this.sn; this.p[a + 1] = this.oy + y * this.sc; this.p[a + 2] = this.oz - x * this.sn + z * this.cs; const q = 1 / this.sc; this.no[a] = (nx * this.cs + nz * this.sn) * q; this.no[a + 1] = ny; this.no[a + 2] = (-nx * this.sn + nz * this.cs) * q; this.u[b] = u; this.u[b + 1] = w; this.c[a] = col[0] * k; this.c[a + 1] = col[1] * k; this.c[a + 2] = col[2] * k; this.s[i] = this.ts ?? this.mt; if (this.wz) this.w[i] = this.wz > 1 ? 1 : .1 + .9 * Math.max(0, 1 - Math.max(0, y) / 3); /* see surface.js: weathering */ return i; }
   // corners counter-clockwise seen from the front: bottom-left, bottom-right, top-right, top-left
   quad(a, b, c, d, color = 0xffffff, tex = 'white', ao = 1, two = false) {
-    this.grow(8); const C = rgb(color), t = typeof tex === 'string' ? UV[tex] || UV.white : tex; this.ts = typeof tex !== 'string' || tex === 'white' ? null : /^(bay|brick|jali|kerb)/.test(tex) ? this.mt || 1 : /^(glass|curtain|lamp)/.test(tex) ? 0 : /^(shop|sign|board|poster|m_|l_|dir|chowk|pl_|plate)/.test(tex) ? 0 : null;
+    this.grow(8); const C = rgb(color), t = typeof tex === 'string' ? UV[tex] || UV.white : tex; this.ts = typeof tex !== 'string' || tex === 'white' ? null : /^(bay|brick|jali|kerb)/.test(tex) ? this.mt || 1 : /^(glass|curtain|lamp|win|wid|door|room|cnt|packs|acp)/.test(tex) ? 0 : /^(shop|sign|board|poster|m_|l_|dir|chowk|pl_|plate)/.test(tex) ? 0 : null;
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
     let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
     for (let s = 0; s < (two ? 2 : 1); s++) {
       const k = s ? -1 : 1, i = this.v(...a, x * k, y * k, z * k, t[0], t[1], C, ao); this.v(...b, x * k, y * k, z * k, t[2], t[1], C, ao); this.v(...c, x * k, y * k, z * k, t[2], t[3], C); this.v(...d, x * k, y * k, z * k, t[0], t[3], C);
       s ? this.i.push(i, i + 2, i + 1, i, i + 3, i + 2) : this.i.push(i, i + 1, i + 2, i, i + 2, i + 3);
-    } this.ts = null; return this;
+    } if (!this.wz && this.ts === 0 && /^wi[nd]/.test(tex)) { const q = Math.sin(this.p[this.n * 3 - 3] * 12.9 + this.p[this.n * 3 - 2] * 7.3 + this.p[this.n * 3 - 1] * 78.2) * 43758.5; for (let i = this.n - (two ? 8 : 4); i < this.n; i++) this.w[i] = .004 + .024 * (q - Math.floor(q)); } /* one number for each window: which light burns behind it, see surface.js */ this.ts = null; return this;
   }
   // box centred on x/z, sitting on y. tex: {f,b,l,r,t} atlas names. Front is +z.
   box(x, y, z, w, h, d, color, tex = {}, ao = .82) {

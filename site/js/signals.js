@@ -1,6 +1,6 @@
 // Working traffic signals: where they stand, what they show, who crosses on their red, and who gets penalised.
 import * as THREE from 'three';
-import { S } from './surface.js';
+import { sigPole } from './roadkit.js';
 import { SIGNAL, SIGNAL_MANNERS } from './tuning.js';
 import { clamp, rng, humans, isHuman } from './config.js';
 const CYCLE = SIGNAL.green + SIGNAL.yellow + SIGNAL.red;
@@ -16,18 +16,12 @@ export function signalSites(w) {
 }
 // local x runs from the kerb pole towards the middle of the road; the lamps face whoever is arriving
 const HEADS = W => [[Math.min(W * .62, 6.4), 4.75, 1.5], [0, 2.75, 1.0]];
-function pole(b, W, o) {
-  const [far] = HEADS(W); b.mat(S.METAL); if (o.far) { b.cyl(0, 0, 0, .15, .11, 6.5, 12, 0x8b8f92); for (let i = 0; i < 6; i++) b.cyl(0, .2 + i * .3, 0, .158, .158, .15, 12, i & 1 ? 0x1b1b1b : 0xc99a22); b.tube([0, 6.25, 0], [far[0] + .5, 6.6, 0], .075, 0x8b8f92, .055, 8); b.tube([0, 5.3, 0], [1.5, 6.33, 0], .035, 0x8b8f92, .035, 6); head(b, far[0], far[1], far[2], true); }
-  else { b.cyl(0, 0, 0, .1, .08, 4.3, 10, 0x8b8f92); for (let i = 0; i < 5; i++) b.cyl(0, .2 + i * .25, 0, .106, .106, .125, 10, i & 1 ? 0x1b1b1b : 0xc99a22); head(b, 0, 2.75, 1); b.box(0, 1.75, .1, .3, .62, .16, 0x161719); for (const y of [2.2, 1.92]) b.tube([0, y + .1, .17], [0, y + .08, .32], .1, 0x161719, .1, 8); }
-  b.mat(S.PLASTER);
-}
-function head(b, x, y, k, back) { const h = 1.15 * k; if (back) b.box(x, y - .12, .06, .64 * k, h + .26, .03, 0x0d0e0f); b.box(x, y, .15, .40 * k, h, .2, 0x17181a); b.tube([x, y + h, .1], [x, y + h + .75, 0], .03, 0x8b8f92, .03, 6); for (let i = 0; i < 3; i++) b.tube([x, y + (.95 - i * .37 + .13) * k, .24], [x, y + (.95 - i * .37 + .10) * k, .24 + .24 * k], .15 * k, 0x17181a, .15 * k, 10); if (back) { b.box(x + .72 * k, y + .32 * k, .13, .66, .62, .16, 0x17181a); b.box(x + .36 * k, y + .55 * k, .12, .3, .06, .05, 0x8b8f92); } }
 export function drawSite(w, b, c) {
   const t = w.track, q = {}, W = t.w(c.s);
   for (const d of [1, -1]) { // d = direction of the traffic this approach serves
     const L = c.s - d * c.off, V = t.w(L); for (let x = -V + .5; x < V - .4; x += 1.1) if (d * x < -.3 || !t.med(L + d * 3)) w.dq(L + d * 1.2, L + d * 4.2, x, x + .6, 0xd8d4c4); // zebra
     w.dq(L - .28, L + .28, d > 0 ? -V + .3 : .35, d > 0 ? -.35 : V - .3, 0xeeeade); // stop line
-    for (const far of [true, false]) { const s = far ? c.s + d * (c.off - .4) : L - d * .2, v = t.w(s) + .95; t.pos(s, -d * v, q); b.at(q.x, q.y + .1, q.z, q.a + (d > 0 ? 0 : Math.PI)); pole(b, v, { far }); w.ob(s, -d * v, .28, 'pole'); }
+    for (const far of [true, false]) { const s = far ? c.s + d * (c.off - .4) : L - d * .2, v = t.w(s) + .95; t.pos(s, -d * v, q); b.at(q.x, q.y + .1, q.z, q.a + (d > 0 ? 0 : Math.PI)); sigPole(b, far, HEADS(v)[far ? 0 : 1]); w.ob(s, -d * v, .28, 'pole'); }
   }
 }
 /* ---------- TrafficSignalSystem: phases, lamps, countdown, cross traffic ---------- */
