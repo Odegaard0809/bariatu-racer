@@ -13,7 +13,8 @@ export function placeThela(w) {
   const t = w.track, k = toXZ(w.def.thela.ll), s0 = t.project(k).s; for (let i = 0; i < 40; i++) { const s = s0 + (i & 1 ? 1 : -1) * Math.ceil(i / 2) * 4; if (w.free(s - 9, 20, -1) || w.isBridge(s) || w.arms.some(a => !a.up && a.side < 0 && Math.abs(a.s - s) < a.mouth + 9)) continue; w.reserved[-1].push([s - 9, s + 11]); const q = {}; for (let u = -7; u <= 9; u += 4) { t.pos(s + u, -(t.w(s) + 4.5), q); w.addBlock(q.x, q.z, 1.6); } return { s, side: -1 }; } return null;
 }
 // how far the paving at the stall lies above the road
-const paved = (t, s) => /market|mixed|station|mela/.test(t.zone(s).L) ? .16 : .03;
+const paved = (t, s) => !t.zones ? .03 : // the race server has no zones and draws nothing
+  /market|mixed|station|mela/.test(t.zone(s).L) ? .16 : .03;
 // The cart itself is modelled in art/prop_parts3.py (panipuri): the counter, pots, glass case and sign keep the places the eating animation below relies on.
 export function drawThela(w, b, c) {
   const t = w.track, q = w.put(b, c.s, OFF, -1), p = (...a) => place(b, ...a); b.oy = q.y + paved(t, c.s);

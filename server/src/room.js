@@ -70,8 +70,8 @@ export class Room {
   late(p, b, e) { for (const a of e.slice(2, 6)) if (ACTS.has(a)) this.arena.act(b, a); }
   // Each rider owns one tick of time per server step, whatever their phone claims. Short gaps are waited out, longer ones guessed.
   drive(p, b) {
-    const A = this.arena; p.budget = Math.min(24, p.budget + 1); b.view = p.view || 0; const go = () => { const e = p.q.shift(); p.seq = e.q; p.dry = 0; p.budget--; p.held = e; for (const a of e.acts) A.act(b, a); A.tick(b, e); };
-    if (p.q.length) { if (p.dry > 20) p.q.splice(0, Math.max(0, p.q.length - 4)); if (p.stale) { p.stale = false; if (b.away && p.loaded) A.back(b); } go(); if (p.q.length > 5 && p.budget >= 1 && (p.q.length > 12 || this.tick % 6 === 0)) go(); return; }
+    const A = this.arena; p.budget = Math.max(p.budget, Math.min(24, p.budget + 1)); b.view = p.view || 0; const go = () => { const e = p.q.shift(); p.seq = e.q; p.dry = 0; p.budget--; p.held = e; for (const a of e.acts) A.act(b, a); A.tick(b, e); };
+    if (p.q.length) { if (p.dry > 20) p.q.splice(0, Math.max(0, p.q.length - 4)); if (p.stale) { p.stale = false; if (b.away && p.loaded) A.back(b); } go(); if (p.q.length > 5 && p.budget >= 1 && (p.q.length > 9 || this.tick % 4 === 0)) go(); if (p.q.length > 12 && p.budget >= 1) go(); return; }
     if (!p.held && A.state !== 'race') return; p.dry++; if (p.dry <= 2) return; p.budget--; if (p.dry < 18 && p.held && !b.away) { p.seq++; A.tick(b, p.held); return; } if (p.dry === 90 && !b.away) { p.stale = true; A.leave(b); } A.tick(b, b.away ? null : { gas: 0, brake: 0, steer: 0 });
   }
   /* ---------- time ---------- */
@@ -81,7 +81,7 @@ export class Room {
   }
   step(t) {
     if (this.dirty) { this.dirty = false; this.cast(this.view()); } const A = this.arena; if (!A || this.phase === 'lobby' || this.phase === 'results') return;
-    let n = 0; while (this.wall + 1 / HZ <= t && n < 12) { this.wall += 1 / HZ; n++; this.tick++; for (const b of A.humans) { if (b.gone) continue; const p = this.players.get(b.id); if (p) this.drive(p, b); } A.step(); if (this.tick % SNAP_EVERY === 0) this.snap(this.tick % TRAFFIC_EVERY === 0); } if (n === 12) this.wall = t; // a stalled machine slows the race for everyone alike
+    let n = 0; while (this.wall + 1 / HZ <= t + .005 && n < 18) { this.wall += 1 / HZ; n++; this.tick++; for (const b of A.humans) { if (b.gone) continue; const p = this.players.get(b.id); if (p) this.drive(p, b); } A.step(); if (this.tick % SNAP_EVERY === 0) this.snap(this.tick % TRAFFIC_EVERY === 0); } if (n === 18 && this.wall < t) { const lost = Math.min(60, Math.round((t - this.wall) * HZ)); this.wall = t; for (const p of this.players.values()) p.budget = Math.min(90, (p.budget || 0) + lost); } // a stalled machine slows the race for everyone alike, and what they pressed meanwhile is caught up, not left waiting in the queue
     if (this.phase === 'loading') { const all = this.online.length && this.online.every(p => p.loaded); if (all || t > this.deadline) { for (const b of A.humans) if (!this.players.get(b.id)?.loaded && !b.gone) A.leave(b); if (!this.online.some(p => p.loaded)) { this.toLobby('Nobody could load the race. Try again.'); return; } this.phase = 'race'; A.start(); this.sync(); } return; }
     const H = A.humans.filter(b => !b.gone), left = H.filter(b => !b.finished), some = A.humans.some(b => b.finished); if (some && !this.done) { this.done = t; this.sync(); } if (this.done) this.endsIn = Math.max(0, CFG.finishWindow - (t - this.done)); else this.endsIn = null;
     if (!H.length || !left.length && t - (this.over ||= t) > 2.5 || this.done && t - this.done > CFG.finishWindow || A.clock > CFG.raceLimit) this.finish(); else if (left.length) this.over = 0;

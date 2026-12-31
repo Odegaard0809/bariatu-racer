@@ -56,9 +56,11 @@ export class Arena {
   back(b) { b.away = false; b.ghost = false; b.inv = Math.max(b.inv, 2.5); }
   remove(b) { b.gone = true; b.away = true; b.ghost = true; const i = this.bikers.indexOf(b); if (i >= 0) this.bikers.splice(i, 1); this.ev('gone', { b }); }
   /* ---- the world, 60 times a second ---- */
+  // Vehicles and lights move 30 times a second, bikes 60, so that a race fits into a tenth of a processor.
+  streets() { this.beat = !this.beat; if (this.beat) { this.signals.update(DT * 2); this.traffic.update(DT * 2, this.time); } }
   step() {
-    this.time += DT; if (this.state === 'wait') { this.signals.update(DT); this.traffic.update(DT, this.time); return; } if (this.state === 'count') { this.count -= DT; this.signals.update(DT); this.traffic.update(DT, this.time); if (this.count <= 0) { this.state = 'race'; for (const b of this.bikers) b.v = 5; } return; }
-    this.clock += DT; this.signals.update(DT); this.traffic.update(DT, this.time); if ((this.pk -= DT) <= 0) { this.pk = 2.5; choosePickers(this); }
+    this.time += DT; if (this.state === 'wait') { this.streets(); return; } if (this.state === 'count') { this.count -= DT; this.streets(); if (this.count <= 0) { this.state = 'race'; for (const b of this.bikers) b.v = 5; } return; }
+    this.clock += DT; this.streets(); if ((this.pk -= DT) <= 0) { this.pk = 2.5; choosePickers(this); }
     for (const b of this.bikers) if (b.ai) { b.update(DT, drive(this, b, DT)); if (b.riding && b.hp < 100) b.hp = Math.min(100, b.hp + DT * 1.2); }
     this.combat.update(); this.pickups.update(); this.collision.update(DT); this.law.update(DT); const t = this.track;
     for (const b of this.bikers) { b.hist.push({ t: this.time, s: b.s, x: b.x, v: b.v, vx: b.vx, yw: b.yw }); if (b.hist.length > 26) b.hist.shift(); if (!b.finished && b.s >= t.finish) { b.finished = this.clock; this.order.push(b); this.ev('finish', { b, n: this.order.length, time: b.finished }); } }

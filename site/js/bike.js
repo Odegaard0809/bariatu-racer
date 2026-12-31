@@ -26,7 +26,7 @@ export class Biker {
   strokes(dt) { for (const k of ATK) if (this[k] > 0) { this[k] += dt / (k[0] === 'w' ? (WEAPONS[this.swung] || WEAPONS.hockey).swing : k[0] === 'k' ? FISTS.kick.swing : FISTS.punch.swing); if (this[k] >= 1) this[k] = 0; } }
   update(dt, inp) {
     const t = this.g.track; this.timers(dt); this.strokes(dt);
-    if (this.state === 'ride') this.ride(dt, inp, t); else if (this.state === 'eat') this.pani.drive(dt); else this.down(dt, t); this.visual(dt);
+    if (this.state === 'ride') this.ride(dt, inp, t); else if (this.state === 'eat') this.pani.drive(dt); else this.down(dt, t); if (!this.g.headless || this.state !== 'ride') this.visual(dt); else if (this.v < 10) { t.pos(this.s, this.x, this.p); this.p.y = this.yw; } // the server needs a pose only when somebody falls
   }
   ride(dt, inp, t) {
     if (this.pani?.armed) inp = this.pani.guide(inp); // the rider has said yes to panipuri: brake for the thela by itself
@@ -42,7 +42,7 @@ export class Biker {
   }
   // leave the bike: ragdoll the rider, tumble the machine
   fall(kind, imp = 1) {
-    this.state = 'ragdoll'; this.downT = 0; const p = this.p, c = -Math.sin(p.a), q = -Math.cos(p.a), v = this.v * (kind === 'hit' ? .32 : .72); this.rag = new Ragdoll(this.j, { x: c * v, y: 2.6 + imp * 2.2, z: q * v }, R); this.bk = { x: p.x, y: this.yw, z: p.z, vx: c * v * .75 + R.r(-2, 2), vy: 2.5 * imp, vz: q * v * .75 + R.r(-2, 2), ry: p.a, rx: 0, rz: -this.lean, wy: R.r(-5, 5), wx: R.r(-4, 4), wz: (R() < .5 ? -1 : 1) * R.r(4, 8) }; this.v = 0; this.vx = 0; this.stag = 0; for (const k of ATK) this[k] = 0;
+    if (this.g.headless && this.state === 'ride') this.visual(1 / 60); this.state = 'ragdoll'; this.downT = 0; const p = this.p, c = -Math.sin(p.a), q = -Math.cos(p.a), v = this.v * (kind === 'hit' ? .32 : .72); this.rag = new Ragdoll(this.j, { x: c * v, y: 2.6 + imp * 2.2, z: q * v }, R); this.bk = { x: p.x, y: this.yw, z: p.z, vx: c * v * .75 + R.r(-2, 2), vy: 2.5 * imp, vz: q * v * .75 + R.r(-2, 2), ry: p.a, rx: 0, rz: -this.lean, wy: R.r(-5, 5), wx: R.r(-4, 4), wz: (R() < .5 ? -1 : 1) * R.r(4, 8) }; this.v = 0; this.vx = 0; this.stag = 0; for (const k of ATK) this[k] = 0;
   }
   down(dt, t) {
     this.downT += dt; const b = this.bk, gy = t.y(this.s); if (this.state !== 'mount') { b.vy -= 17 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y < gy + .1) { if (b.vy < -2) this.g.fx.sparks(b, 6); b.y = gy + .1; b.vy = Math.abs(b.vy) * .3; const f = Math.exp(-2.6 * dt); b.vx *= f; b.vz *= f; b.wy *= f; b.wx *= .8; b.rx = damp(b.rx, 0, 8, dt); const side = b.rz >= 0 ? 1.42 : -1.42; b.wz *= .7; b.rz = damp(b.rz, side, 9, dt); if (Math.hypot(b.vx, b.vz) > 5) this.g.fx.sparks(b, 1); } b.rx += b.wx * dt; b.ry += b.wy * dt; b.rz += b.wz * dt; const i = Math.min(t.n - 2, Math.round(this.s / 2)); this.s = clamp(this.s + (b.vx * t.TX[i] + b.vz * t.TZ[i]) * dt, 0, t.len - 20); const q = t.pos(this.s, 0, {}); this.x = clamp((b.x - q.x) * -t.TZ[i] + (b.z - q.z) * t.TX[i], -t.w(this.s) - 3, t.w(this.s) + 3); }
